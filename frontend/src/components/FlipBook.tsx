@@ -12,6 +12,9 @@ interface Props {
   pageIds: string[]
   startPage: number
   calm: boolean
+  /** The space the book must fill exactly (measured by the parent). */
+  width: number
+  height: number
   onFlip: (index: number) => void
   onOrientation: (o: 'portrait' | 'landscape') => void
 }
@@ -21,20 +24,22 @@ interface PageFlipApi {
   flipPrev: () => void
   turnToNextPage: () => void
   turnToPrevPage: () => void
-  getOrientation: () => 'portrait' | 'landscape'
   getUI?: () => { onResize?: () => void } | undefined
 }
 
+/** Below this width one page shows at a time (phones, narrow windows). */
+export const TWO_PAGE_MIN_WIDTH = 720
+
 /**
- * The page-turning book (react-pageflip).
+ * The page-turning book (react-pageflip), sized to fill the given box exactly.
  *
  * page-flip moves our page elements into its own wrapper, so React must never add or
  * remove pages inside a live instance. Instead the parent gives this component a `key`
- * made from the page ids: adding a page remounts the book at the right spread. The
- * page text lives in Yjs docs outside React (lib/pageDocs.ts), so nothing is lost.
+ * made from the page ids and the box size: a change remounts the book at the right spread.
+ * The page text lives in Yjs docs outside React (lib/pageDocs.ts), so nothing is lost.
  */
 export const FlipBook = forwardRef<FlipBookHandle, Props>(function FlipBook(
-  { bookId, pageIds, startPage, calm, onFlip, onOrientation },
+  { bookId, pageIds, startPage, calm, width, height, onFlip, onOrientation },
   ref,
 ) {
   const flipRef = useRef<{ pageFlip: () => PageFlipApi | undefined }>(null)
@@ -68,21 +73,27 @@ export const FlipBook = forwardRef<FlipBookHandle, Props>(function FlipBook(
     [],
   )
 
+  // With autoSize, page-flip makes the book as tall as width x (height / (2 x pageWidth)),
+  // so passing the exact page size makes the spread fill the box edge to edge.
+  const portrait = width < TWO_PAGE_MIN_WIDTH
+  const pageWidth = portrait ? width : Math.floor(width / 2)
+
   return (
     <HTMLFlipBook
       ref={flipRef}
-      className="mx-auto"
+      className=""
       style={{}}
       startPage={startPage}
       size="stretch"
-      width={440}
-      height={600}
-      minWidth={260}
-      maxWidth={540}
-      minHeight={360}
-      maxHeight={760}
+      width={pageWidth}
+      height={height}
+      // In a narrow box, a minWidth of the whole box forces one page at a time.
+      minWidth={portrait ? width : 300}
+      maxWidth={pageWidth}
+      minHeight={100}
+      maxHeight={height}
       drawShadow
-      maxShadowOpacity={0.35}
+      maxShadowOpacity={0.3}
       flippingTime={calm ? 1 : 850}
       usePortrait
       startZIndex={0}

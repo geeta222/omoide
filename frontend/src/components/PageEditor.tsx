@@ -1,10 +1,17 @@
+import type { Editor } from '@tiptap/core'
 import Collaboration from '@tiptap/extension-collaboration'
 import Placeholder from '@tiptap/extension-placeholder'
+import type { Transaction } from '@tiptap/pm/state'
+import { ReplaceStep } from '@tiptap/pm/transform'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
+import { ySyncPluginKey } from '@tiptap/y-tiptap'
+import { useEffect } from 'react'
 import type * as Y from 'yjs'
 import { usePageDoc } from '../lib/hooks'
 import { retryLoad } from '../lib/pageDocs'
+import { fillAtEnd, isOverflowing, SKIP_FIT, takeTrailingWord } from '../lib/pageFit'
+import { useBookUi } from '../store/bookUi'
 
 const PROMPTS = [
   'Dear diary…',
@@ -31,10 +38,62 @@ export function PageEditor({ pageId, index }: { pageId: string; index: number })
       </div>
     )
   }
-  return <BoundEditor doc={entry.doc} placeholder={PROMPTS[index % PROMPTS.length]} />
+  return <BoundEditor pageId={pageId} doc={entry.doc} placeholder={PROMPTS[index % PROMPTS.length]} />
 }
 
-function BoundEditor({ doc, placeholder }: { doc: Y.Doc; placeholder: string }) {
+/**
+ * A change made the page's writing taller than the page. Undo just that change, then:
+ * - writing at the end of the page: keep what fits here and carry the rest (with the
+ *   unfinished word) to the next page, like turning to a new sheet of paper;
+ * - writing in the middle: there's no room to push text down, so say the page is full.
+ */
+function handleOverflow(editor: Editor, tr: Transaction, pageId: string) {
+  if (tr.getMeta(SKIP_FIT) || tr.getMeta(ySyncPluginKey)?.isChangeOrigin || editor.view.composing) return
+  if (!isOverflowing(editor)) return
+
+  const inserted = tr.steps
+    .map((s) => (s instanceof ReplaceStep ? s.slice.content.textBetween(0, s.slice.content.size, '\n', '\n') : ''))
+    .join('')
+  const atEnd = tr.selection.empty && tr.selection.head >= tr.doc.content.size - 1
+
+  try {
+    const undo = editor.state.tr
+    for (let i = tr.steps.length - 1; i >= 0; i--) undo.step(tr.steps[i].invert(tr.docs[i]))
+    undo.setMeta(SKIP_FIT, true).setMeta('addToHistory', false)
+    editor.view.dispatch(undo)
+  } catch {
+    return // couldn't undo cleanly: leave it, the page becomes scrollable instead
+  }
+
+  const { setCarry, showNotice } = useBookUi.getState()
+  if (!atEnd) {
+    showNotice(pageId, 'This page is full')
+    return
+  }
+  // Carry a half-typed word over whole, instead of splitting it across pages.
+  const carriedWord = /^\S/.test(inserted) ? takeTrailingWord(editor) : ''
+  const rest = carriedWord ? `${carriedWord}${inserted}` : fillAtEnd(editor, inserted)
+  setCarry({ fromPageId: pageId, text: rest })
+}
+
+/**
+ * Between "this page is full" and the cursor landing on the next page there's a short gap
+ * (maybe a page turn). Anything typed on the full page in that gap belongs on the next one.
+ */
+function redirectTyping(pageId: string, text: string): boolean {
+  const s = useBookUi.getState()
+  if (s.carry?.fromPageId === pageId) {
+    s.setCarry({ ...s.carry, text: s.carry.text + text })
+    return true
+  }
+  if (s.pending?.from === pageId) {
+    s.setPending({ ...s.pending, text: s.pending.text + text })
+    return true
+  }
+  return false
+}
+
+function BoundEditor({ pageId, doc, placeholder }: { pageId: string; doc: Y.Doc; placeholder: string }) {
   const editor = useEditor(
     {
       extensions: [
@@ -45,9 +104,38 @@ function BoundEditor({ doc, placeholder }: { doc: Y.Doc; placeholder: string }) 
       ],
       editorProps: {
         attributes: { class: 'diary-text', 'aria-label': 'Diary page', spellcheck: 'true' },
+        handleTextInput: (_view, _from, _to, text) => redirectTyping(pageId, text),
+        handleKeyDown: (_view, e) => e.key === 'Enter' && !e.shiftKey && redirectTyping(pageId, '\n'),
       },
+      onUpdate: ({ editor, transaction }) => handleOverflow(editor, transaction, pageId),
     },
     [doc],
   )
+
+  // Writing that was already too tall (e.g. the window got smaller): let it scroll rather than hide it.
+  useEffect(() => {
+    if (!editor) return
+    const body = (editor.view.dom as HTMLElement).closest('.paper-body')
+    const check = () => body?.classList.toggle('can-scroll', isOverflowing(editor))
+    const id = setTimeout(check, 300) // after fonts settle
+    editor.on('update', check)
+    return () => {
+      clearTimeout(id)
+      editor.off('update', check)
+    }
+  }, [editor])
+
+  // This page is where carried-over writing continues: take it, and the cursor.
+  const pending = useBookUi((s) => (s.pending?.pageId === pageId && s.pending.ready ? s.pending : null))
+  useEffect(() => {
+    if (!editor || !pending) return
+    const { setPending, setCarry } = useBookUi.getState()
+    setPending(null)
+    editor.commands.focus('end')
+    const rest = pending.text ? fillAtEnd(editor, pending.text) : ''
+    editor.commands.focus('end')
+    if (rest) setCarry({ fromPageId: pageId, text: rest }) // still more: keep going
+  }, [editor, pending, pageId])
+
   return <EditorContent editor={editor} className="min-h-full" />
 }

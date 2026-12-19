@@ -33,7 +33,7 @@ export function DateTimeBar({ page }: { page: Page }) {
         <span className="font-semibold text-ink/80">{weekday}</span> · {day}
       </span>
       <time dateTime={time.toISOString()} title={written ? 'Last written' : 'Now'}>
-        {written ? '✎ ' : ''}
+        {written ? 'Written ' : ''}
         {clock}
       </time>
     </header>

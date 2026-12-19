@@ -1,4 +1,5 @@
 import { useAuth } from '../store/auth'
+import { useLocks } from '../store/locks'
 
 // Empty in dev (Vite proxies /api). Set VITE_API_URL when the API lives on another origin.
 export const API_BASE: string = import.meta.env.VITE_API_URL ?? ''
@@ -28,6 +29,7 @@ export interface Book {
   theme: ThemeId
   created_at: string
   page_count: number
+  locked: boolean
 }
 
 export interface Page {
@@ -63,12 +65,21 @@ interface RequestOptions {
   json?: unknown
   body?: BodyInit
   keepalive?: boolean
+  /** Send this diary's unlock token (defaults to the open book). */
+  bookId?: string
 }
+
+/** HTTP 423: the diary has a lock code and we have no valid unlock token for it. */
+export const LOCKED = 423
 
 export async function request(path: string, opts: RequestOptions = {}): Promise<Response> {
   const headers: Record<string, string> = {}
   const token = useAuth.getState().token
   if (token) headers.Authorization = `Bearer ${token}`
+  const locks = useLocks.getState()
+  const lockBook = opts.bookId ?? locks.activeBookId
+  const unlock = lockBook ? locks.tokens[lockBook] : undefined
+  if (unlock) headers['X-Book-Unlock'] = unlock
   let body = opts.body
   if (opts.json !== undefined) {
     headers['Content-Type'] = 'application/json'
@@ -86,6 +97,7 @@ export async function request(path: string, opts: RequestOptions = {}): Promise<
 
   if (!res.ok) {
     if (res.status === 401 && token) useAuth.getState().logout()
+    if (res.status === LOCKED && lockBook) locks.forget(lockBook) // token expired: ask for the code again
     let message = res.statusText || 'Something went wrong'
     try {
       const data = await res.json()

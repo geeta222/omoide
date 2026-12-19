@@ -7,10 +7,11 @@ interface Props {
   title: string
   size?: 'sm' | 'lg'
   className?: string
+  locked?: boolean
 }
 
 /** The front of a diary book. Colors come from the book's own theme. */
-export function BookCover({ theme, night, title, size = 'lg', className = '' }: Props) {
+export function BookCover({ theme, night, title, size = 'lg', className = '', locked = false }: Props) {
   const style = { ...themeStyle(theme, night), '--cover-texture': theme.cover.texture } as CSSProperties
   const big = size === 'lg'
   return (
@@ -26,6 +27,15 @@ export function BookCover({ theme, night, title, size = 'lg', className = '' }: 
           {title}
         </div>
         <div className={`tracking-[0.4em] opacity-70 ${big ? 'text-sm' : 'text-[0.6rem]'}`}>思い出</div>
+        {locked && (
+          <div
+            className={`rounded-full border border-current/40 px-3 py-0.5 tracking-[0.25em] uppercase opacity-80 ${
+              big ? 'text-xs' : 'text-[0.55rem]'
+            }`}
+          >
+            Locked
+          </div>
+        )}
       </div>
     </div>
   )

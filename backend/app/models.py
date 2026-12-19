@@ -83,6 +83,8 @@ class Book(Base):
     title: Mapped[str] = mapped_column(String(120), default="My Diary")
     theme: Mapped[str] = mapped_column(String(32), default="sakura")
     owner_key: Mapped[str | None] = mapped_column(Text)  # Milestone 4
+    # bcrypt hash of the diary's lock code; null = no lock.
+    lock_hash: Mapped[str | None] = mapped_column(String(100))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
     owner: Mapped[User] = relationship(back_populates="books")

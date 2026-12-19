@@ -12,7 +12,6 @@ const blossom = `
 export const sakura: ThemeConfig = {
   id: 'sakura',
   name: 'Sakura',
-  emoji: '🌸',
   tagline: 'Cherry blossoms, slowly falling',
   palette: {
     day: {

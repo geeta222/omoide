@@ -196,12 +196,18 @@ body {
   box-shadow: inset 18px 0 24px -20px rgba(0, 0, 0, 0.35);
 }
 .paper-body {
+  position: relative;
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
+  /* A page holds what fits, like paper. Writing past the end continues on the next page. */
+  overflow: hidden;
   padding: 0 1.4rem;
   scrollbar-width: thin;
   background-attachment: local;
+}
+/* Only if writing is already taller than the page (e.g. the window shrank): never hide it. */
+.paper-body.can-scroll {
+  overflow-y: auto;
 }
 .paper-lined .paper-body {
   background-image: linear-gradient(
@@ -228,7 +234,6 @@ body {
   color: var(--page-ink, var(--c-text));
   caret-color: var(--page-ink, var(--c-accent));
   overflow-wrap: anywhere;
-  padding-bottom: var(--line-h);
 }
 .diary-text p,
 .diary-text li {
@@ -262,6 +267,130 @@ body {
   pointer-events: none;
   color: var(--c-muted);
   opacity: 0.55;
+}
+
+/* ---------- the open book fills the window ---------- */
+@keyframes book-zoom-in {
+  from {
+    opacity: 0;
+    transform: scale(0.42) translateY(6%);
+  }
+  45% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes book-zoom-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.45) translateY(6%);
+  }
+}
+@keyframes bars-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.book-zoom-in {
+  transform-origin: 50% 45%;
+  animation: book-zoom-in 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.book-zoom-out {
+  transform-origin: 50% 45%;
+  animation: book-zoom-out 0.42s cubic-bezier(0.55, 0, 0.75, 0.2) both;
+}
+.bars-in {
+  animation: bars-in 0.4s ease 0.45s both;
+}
+
+/* ---------- dustbin ---------- */
+.bin {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 999px;
+  color: var(--c-muted);
+  cursor: pointer;
+  transition: color 0.2s, background-color 0.2s;
+}
+.bin:hover,
+.bin[aria-expanded='true'] {
+  color: var(--c-accent);
+  background: var(--c-surface);
+}
+.bin svg {
+  overflow: visible;
+}
+.bin-lid {
+  fill: currentColor;
+  transform-box: fill-box;
+  transform-origin: 0% 100%;
+  transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.bin-body {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.bin-lines {
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  opacity: 0.6;
+}
+.bin-open,
+.bin-bump {
+  color: var(--c-accent);
+}
+.bin-open .bin-lid {
+  transform: rotate(-38deg) translate(-2px, -3px);
+}
+@keyframes bin-bump {
+  0%,
+  100% {
+    transform: none;
+  }
+  30% {
+    transform: translateY(2px) scaleY(0.94);
+  }
+  60% {
+    transform: rotate(-5deg);
+  }
+  80% {
+    transform: rotate(3deg);
+  }
+}
+.bin-bump svg {
+  animation: bin-bump 0.4s ease;
+}
+
+/* the page copy that crumples and flies into the bin */
+.paper-ghost {
+  overflow: hidden;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  will-change: transform;
+}
+.paper-creases {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  background:
+    repeating-conic-gradient(from 12deg at 38% 42%, rgba(0, 0, 0, 0.1) 0 7deg, transparent 7deg 21deg),
+    repeating-conic-gradient(from 0deg at 66% 62%, rgba(255, 255, 255, 0.35) 0 5deg, transparent 5deg 17deg),
+    radial-gradient(circle at 50% 50%, transparent 30%, rgba(0, 0, 0, 0.18));
 }
 
 /* ---------- motion ---------- */

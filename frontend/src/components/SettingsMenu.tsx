@@ -56,8 +56,8 @@ export function SettingsMenu() {
 
   return (
     <div className="relative" ref={ref}>
-      <button className="icon-btn" aria-label="Settings" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        ⚙︎
+      <button className="btn btn-ghost" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        Settings
       </button>
       {open && (
         <div className="rise absolute top-full right-0 z-40 border border-border bg-paper mt-2 w-[min(88vw,20rem)] rounded-2xl p-2 text-sm shadow-xl">
@@ -67,20 +67,20 @@ export function SettingsMenu() {
             </p>
           )}
           <Toggle
-            label="🌙 Night mode"
+            label="Night mode"
             hint="A darker version of every theme"
             on={night}
             onChange={(v) => update.mutate({ night_mode: v })}
           />
           <Toggle
-            label="🍃 Calm mode"
+            label="Calm mode"
             hint="No falling petals or animations"
             on={calm}
             onChange={(v) => update.mutate({ calm_mode: v })}
           />
           <div className="rounded-xl px-2 py-2">
             <label htmlFor="reminder" className="block font-semibold">
-              ✿ Daily quote
+              Daily quote
             </label>
             <span className="block text-xs text-muted">A gentle quote at this time each day</span>
             <div className="mt-2 flex gap-2">

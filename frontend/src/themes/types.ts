@@ -28,7 +28,6 @@ export type ParticleKind = 'petal' | 'leaf'
 export interface ThemeConfig {
   id: ThemeId
   name: string
-  emoji: string
   tagline: string
   palette: { day: Palette; night: Palette }
   cover: {

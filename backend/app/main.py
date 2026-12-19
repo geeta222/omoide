@@ -4,7 +4,7 @@ from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import get_settings
-from .db import Base, SessionLocal, engine
+from .db import Base, SessionLocal, add_missing_columns, engine
 from .routers import auth, books, pages, quotes
 from .seed import seed_quotes
 
@@ -14,6 +14,7 @@ async def lifespan(_app: FastAPI):
     # Milestone 1 keeps it simple: create missing tables on start. Switch to Alembic
     # migrations before the first real deploy with user data (see decisions.md).
     Base.metadata.create_all(engine)
+    add_missing_columns(engine)
     with SessionLocal() as db:
         seed_quotes(db)
     yield

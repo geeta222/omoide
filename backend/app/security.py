@@ -26,6 +26,32 @@ def verify_password(password: str, hashed: str) -> bool:
         return False
 
 
+UNLOCK_TOKEN_SECONDS = 6 * 60 * 60
+
+
+def create_unlock_token(user_id: uuid.UUID, book_id: uuid.UUID) -> str:
+    """Proof that this user typed the right code for this diary. Short-lived."""
+    s = get_settings()
+    now = datetime.now(UTC)
+    payload = {
+        "sub": str(user_id),
+        "book": str(book_id),
+        "typ": "unlock",
+        "iat": now,
+        "exp": now + timedelta(seconds=UNLOCK_TOKEN_SECONDS),
+    }
+    return jwt.encode(payload, s.jwt_secret, algorithm=s.jwt_algorithm)
+
+
+def unlock_token_valid(token: str, user_id: uuid.UUID, book_id: uuid.UUID) -> bool:
+    s = get_settings()
+    try:
+        payload = jwt.decode(token, s.jwt_secret, algorithms=[s.jwt_algorithm])
+    except jwt.PyJWTError:
+        return False
+    return payload.get("typ") == "unlock" and payload.get("sub") == str(user_id) and payload.get("book") == str(book_id)
+
+
 def create_access_token(user_id: uuid.UUID) -> str:
     s = get_settings()
     now = datetime.now(UTC)
@@ -37,6 +63,8 @@ def decode_token(token: str) -> uuid.UUID:
     s = get_settings()
     try:
         payload = jwt.decode(token, s.jwt_secret, algorithms=[s.jwt_algorithm])
+        if payload.get("typ") == "unlock":  # an unlock token is not a login
+            raise KeyError("typ")
         return uuid.UUID(payload["sub"])
     except (jwt.PyJWTError, KeyError, ValueError) as exc:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired token") from exc

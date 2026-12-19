@@ -9,7 +9,6 @@ const maple = `
 export const autumn: ThemeConfig = {
   id: 'autumn',
   name: 'Autumn',
-  emoji: '🍁',
   tagline: 'Warm maple leaves drifting down',
   palette: {
     day: {

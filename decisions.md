@@ -76,3 +76,35 @@
 
 ### Strangers get 404, never 403
 **Why:** Same rule as the sharing spec: a friend "can't even tell that your other pages or books exist". All access checks go through `app/access.py` (the same idea as `private.book_role` / `page_role` in `schema.sql`), so Milestone 3 adds shares in **one place**.
+
+---
+
+## Feedback round after Milestone 1
+
+### No emojis in the interface
+**What:** Every emoji and symbol icon became a plain text label ("Close book", "Settings", "Delete", "Previous", "Next"). Theme configs no longer have an `emoji` field. The SVG cover emblems and falling petals stay, because they are artwork, not icons.
+**Why:** Text alone looks cleaner and more like a real notebook.
+
+### Bigger book
+**What:** The toolbar moved onto one row, and the spread takes the height that's left (`(100dvh − 200px) × 1.4667`, up to 1400px wide). Pages grew from about 440×600 to about 513×700 on a 1440×900 screen. The closed cover grew as well.
+
+### Always two facing pages
+**What:** New diaries start with two pages, and the button is now "Add two pages" (`POST /books/{id}/pages?count=2`). A diary with an odd number of pages, such as one from before this change, gets one page added when opened.
+**Why:** A single page next to a blank half looked unfinished.
+
+### Name your diary
+**What:** "Name your diary" sits in the new-diary form and in "Diary settings" inside the book. Renaming also works while a diary is locked, because the title shows on the shelf anyway.
+
+### Lock code per diary
+**What:** An optional code of 4 to 12 characters. The server keeps only a bcrypt hash. `POST /books/{id}/unlock` checks the code and returns a 6-hour **unlock token** (a JWT tied to that user and that book). Every request that reads or changes a locked diary's pages needs it in the `X-Book-Unlock` header; without it the server answers **423 Locked**.
+**Why server-side:** Hiding pages only in the browser would not be a lock. Anyone with the login token could still fetch the text.
+- The title and cover stay visible on the shelf, marked "Locked".
+- Closing the book or leaving it forgets the unlock token and the page text in memory, so the code is needed again. The token lives in `sessionStorage`, so a reload in the same tab stays open, but a new tab asks again.
+- Five wrong codes in a row means a 60-second wait (kept in memory; it moves to Redis with the other rate limits in Milestone 6).
+- Changing or removing a code needs the current code, **or your account password** if you forgot it, so a forgotten code never loses a diary.
+- Deleting a locked diary needs it unlocked first, because deleting destroys what's inside.
+**Note for Milestone 4:** this lock is an access check, not encryption. End-to-end encryption will lock the content itself.
+
+### Small dev migration
+**What:** `add_missing_columns()` adds new nullable columns (like `books.lock_hash`) to an existing database on startup.
+**Why:** `create_all` never alters existing tables, so diaries made before this change would crash the server. This is still a stopgap until Alembic.

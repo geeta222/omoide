@@ -57,6 +57,7 @@ class MeOut(ORM):
 class BookIn(BaseModel):
     title: str = Field(default="My Diary", min_length=1, max_length=120)
     theme: ThemeId = "sakura"
+    code: str | None = Field(default=None, min_length=4, max_length=12)
 
 
 class BookPatch(BaseModel):
@@ -70,6 +71,25 @@ class BookOut(ORM):
     theme: str
     created_at: datetime
     page_count: int = 0
+    locked: bool = False
+
+
+class LockIn(BaseModel):
+    """Set, change or remove (code=None) a diary's lock code."""
+
+    code: str | None = Field(default=None, min_length=4, max_length=12)
+    current_code: str | None = Field(default=None, max_length=12)
+    # Forgot the code? Your account password works instead.
+    password: str | None = Field(default=None, max_length=128)
+
+
+class UnlockIn(BaseModel):
+    code: str = Field(max_length=12)
+
+
+class UnlockOut(BaseModel):
+    unlock_token: str
+    expires_in: int
 
 
 # ---------- pages ----------

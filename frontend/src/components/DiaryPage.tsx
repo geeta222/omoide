@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, type CSSProperties } from 'react'
+import { forwardRef, useEffect, useState, type CSSProperties } from 'react'
 import { FONT_FALLBACK, getFont, inkHex, loadFont } from '../lib/fonts'
 import { usePage, usePageDoc } from '../lib/hooks'
 import { useBookUi } from '../store/bookUi'
@@ -36,7 +36,7 @@ export const DiaryPage = forwardRef<HTMLDivElement, Props>(function DiaryPage({ 
   const side = index % 2 === 0 ? 'is-left' : 'is-right'
 
   return (
-    <div ref={ref} className="diary-page" data-density="soft">
+    <div ref={ref} className="diary-page" data-density="soft" data-page-id={pageId}>
       {page && (
         <div
           className={`paper paper-${page.paper_style} ${side}`}
@@ -49,7 +49,7 @@ export const DiaryPage = forwardRef<HTMLDivElement, Props>(function DiaryPage({ 
             <PageEditor pageId={pageId} index={index} />
           </div>
           <footer className="flex items-center justify-between px-[1.4rem] py-2 font-ui text-[0.7rem] text-muted select-none">
-            <SaveStatus pageId={pageId} />
+            <PageStatus pageId={pageId} />
             <span className="font-hand text-base">{index + 1}</span>
           </footer>
         </div>
@@ -58,12 +58,27 @@ export const DiaryPage = forwardRef<HTMLDivElement, Props>(function DiaryPage({ 
   )
 })
 
-function SaveStatus({ pageId }: { pageId: string }) {
+/** Save state, or a short notice like "This page is full". */
+function PageStatus({ pageId }: { pageId: string }) {
   const { status, error } = usePageDoc(pageId)
+  const notice = useBookUi((s) => (s.notice?.pageId === pageId ? s.notice : null))
+  const [, rerender] = useState(0)
+  useEffect(() => {
+    if (!notice) return
+    const id = setTimeout(() => rerender((n) => n + 1), 2600)
+    return () => clearTimeout(id)
+  }, [notice])
+  if (notice && Date.now() - notice.at < 2500) {
+    return (
+      <span aria-live="polite" className="font-semibold text-accent">
+        {notice.text}
+      </span>
+    )
+  }
   const label: Record<string, string> = {
     dirty: 'Writing…',
     saving: 'Saving…',
-    saved: 'Saved ✓',
+    saved: 'Saved',
     'save-error': 'Not saved yet, retrying…',
   }
   return (

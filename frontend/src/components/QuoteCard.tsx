@@ -61,7 +61,7 @@ function QuoteCard({ onClose }: { onClose: () => void }) {
       className="rise fixed right-4 border border-border bg-paper bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 w-[min(92vw,22rem)] rounded-3xl p-5 shadow-2xl"
     >
       <div className="mb-2 flex items-center justify-between">
-        <span className="text-xs font-semibold tracking-widest text-muted uppercase">✿ A quote for you</span>
+        <span className="text-xs font-semibold tracking-widest text-muted uppercase">A quote for you</span>
         <button className="icon-btn h-8 w-8" onClick={onClose} aria-label="Close quote">
           ×
         </button>

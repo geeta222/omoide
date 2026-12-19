@@ -6,6 +6,7 @@ from ..db import get_db
 from ..models import Book, User, UserSettings
 from ..schemas import LoginIn, MeOut, SettingsOut, SettingsPatch, SignupIn, TokenOut
 from ..security import create_access_token, current_user, hash_password, verify_password
+from .books import first_spread
 
 router = APIRouter(tags=["auth"])
 
@@ -19,7 +20,9 @@ def signup(body: SignupIn, db: Session = Depends(get_db)) -> TokenOut:
     user = User(email=email, password_hash=hash_password(body.password), display_name=body.display_name)
     user.settings = UserSettings()
     # Everyone starts with one diary, so the first screen isn't empty.
-    user.books.append(Book(title="My Diary", theme="sakura"))
+    book = Book(title="My Diary", theme="sakura")
+    first_spread(book)
+    user.books.append(book)
     db.add(user)
     db.commit()
     return TokenOut(access_token=create_access_token(user.id))

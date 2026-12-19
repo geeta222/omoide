@@ -1,62 +1,111 @@
-import { useEffect, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { BookCover } from '../components/BookCover'
-import { FlipBook, type FlipBookHandle } from '../components/FlipBook'
+import { DiarySettings } from '../components/DiarySettings'
+import { Dustbin } from '../components/Dustbin'
+import { FlipBook, TWO_PAGE_MIN_WIDTH, type FlipBookHandle } from '../components/FlipBook'
 import { StylePanel } from '../components/StylePanel'
+import { UnlockForm } from '../components/UnlockForm'
 import type { ThemeId } from '../lib/api'
-import { useAddPage, useBook, usePages, useUpdateBook } from '../lib/hooks'
-import { flushAll } from '../lib/pageDocs'
+import { localToday, styleOf } from '../lib/dates'
+import { keys, useAddPage, useBook, useIsUnlocked, usePages, useThrowAwayPage, useUpdateBook } from '../lib/hooks'
+import { dropPageDoc, flushAll } from '../lib/pageDocs'
 import { useBookUi } from '../store/bookUi'
+import { useLocks } from '../store/locks'
 import { usePrefs } from '../store/prefs'
 import { getTheme, THEME_LIST } from '../themes'
 import { useCalm } from '../useCalm'
 
-type Phase = 'closed' | 'opening' | 'open' | 'closing'
+/**
+ * closed  -> the cover, in the middle of the screen
+ * opening -> the cover swings open
+ * open    -> the pages zoom up to fill the whole window
+ * closing -> the pages zoom back down, then the cover swings shut
+ */
+type Phase = 'closed' | 'opening' | 'open' | 'closing' | 'shutting'
 
-function localToday(): string {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+const COVER_WIDTH = 'min(86vw, 460px, max(240px, calc((100dvh - 300px) * 0.75)))'
+
+/** The size of an element, updated (after a short pause) when the window changes. */
+function useBoxSize(active: boolean) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!active || !el) return
+    const read = () => setSize({ w: Math.floor(el.clientWidth), h: Math.floor(el.clientHeight) })
+    read()
+    let t: ReturnType<typeof setTimeout>
+    const ro = new ResizeObserver(() => {
+      clearTimeout(t)
+      t = setTimeout(read, 200)
+    })
+    ro.observe(el)
+    return () => {
+      clearTimeout(t)
+      ro.disconnect()
+    }
+  }, [active])
+  return [ref, size] as const
 }
 
 export function BookRoute() {
   const { bookId = '' } = useParams()
   const navigate = useNavigate()
+  const qc = useQueryClient()
   const book = useBook(bookId)
-  const pages = usePages(bookId)
+  const unlocked = useIsUnlocked(book.data)
+  const pages = usePages(bookId, unlocked)
   const addPage = useAddPage(bookId)
+  const throwAway = useThrowAwayPage(bookId)
   const updateBook = useUpdateBook(bookId)
   const night = usePrefs((s) => s.nightMode)
   const setTheme = usePrefs((s) => s.setTheme)
   const calm = useCalm()
-  const { activePageId, setActivePage } = useBookUi()
+  const { activePageId, setActivePage, carry, setCarry, pending, setPending } = useBookUi()
 
   const [phase, setPhase] = useState<Phase>('closed')
   const [current, setCurrent] = useState(0)
-  const [orientation, setOrientation] = useState<'portrait' | 'landscape'>('landscape')
   const flipRef = useRef<FlipBookHandle>(null)
-  const creatingFirst = useRef(false)
+  const evening = useRef(false)
+  const [stageRef, stage] = useBoxSize(phase === 'open' || phase === 'closing')
 
   const theme = getTheme(book.data?.theme)
   const list = pages.data ?? []
   const pageIds = list.map((p) => p.id)
+  const twoPages = !!stage && stage.w >= TWO_PAGE_MIN_WIDTH
+
+  // This book's unlock token rides along on page requests while it's open.
+  useEffect(() => {
+    useLocks.getState().setActiveBook(bookId)
+    return () => useLocks.getState().setActiveBook(null)
+  }, [bookId])
 
   // The open book's theme becomes the app's theme.
   useEffect(() => {
     if (book.data) setTheme(book.data.theme)
   }, [book.data, setTheme])
 
-  // A brand-new book gets its first page automatically.
+  // A diary always opens on two facing pages: top up an empty or odd book to a full spread.
   useEffect(() => {
-    if (pages.data && pages.data.length === 0 && !creatingFirst.current) {
-      creatingFirst.current = true
-      addPage.mutate({ entry_date: localToday() })
-    }
+    const n = pages.data?.length
+    if (n === undefined || evening.current || (n > 0 && n % 2 === 0)) return
+    evening.current = true
+    addPage.mutate(
+      { count: n === 0 ? 2 : 1, ...styleOf(pages.data![n - 1]), entry_date: localToday() },
+      { onSettled: () => (evening.current = false) },
+    )
   }, [pages.data, addPage])
 
+  // A locked diary that loses its unlock (expired, or relocked) closes again.
+  useEffect(() => {
+    if (!unlocked && phase === 'open') setPhase('closed')
+  }, [unlocked, phase])
+
   // The style panel edits the page you touched last, or the first one in view.
-  // In two-page view the spread always starts on an even index (pages 1–2, 3–4, ...).
-  const spreadStart = orientation === 'landscape' ? current - (current % 2) : current
-  const visible = list.slice(spreadStart, spreadStart + (orientation === 'landscape' ? 2 : 1))
+  const spreadStart = twoPages ? current - (current % 2) : current
+  const visible = list.slice(spreadStart, spreadStart + (twoPages ? 2 : 1))
   const activePage = visible.find((p) => p.id === activePageId) ?? visible[0]
   useEffect(() => {
     if (activePage && activePage.id !== activePageId) setActivePage(activePage.id)
@@ -75,30 +124,80 @@ export function BookRoute() {
     return () => window.removeEventListener('keydown', onKey)
   }, [phase])
 
-  const open = () => {
-    if (phase !== 'closed') return
-    setPhase('opening')
-    setTimeout(() => setPhase('open'), calm ? 0 : 850)
-  }
-  const close = async () => {
+  // ---------- a full page continues on the next one ----------
+  useEffect(() => {
+    if (!carry) return
+    setCarry(null)
+    const i = list.findIndex((p) => p.id === carry.fromPageId)
+    const next = list[i + 1]
+    if (next) {
+      setPending({ pageId: next.id, text: carry.text, ready: false, from: carry.fromPageId })
+      return
+    }
+    // Last page is full: add two new pages and carry on there.
+    addPage.mutate(
+      { count: 2, ...styleOf(list[list.length - 1]), entry_date: localToday() },
+      {
+        onSuccess: (added) => {
+          setCurrent(list.length)
+          setPending({ pageId: added[0].id, text: carry.text, ready: false, from: carry.fromPageId })
+        },
+      },
+    )
+  }, [carry, list, addPage, setCarry, setPending])
+
+  // Turn the page if the next one isn't in view, then hand it the cursor.
+  const flipping = useRef(false)
+  useEffect(() => {
+    if (!pending || pending.ready) return
+    if (visible.some((p) => p.id === pending.pageId)) {
+      flipping.current = false
+      const id = setTimeout(() => setPending({ ...pending, ready: true }), 60)
+      return () => clearTimeout(id)
+    }
+    if (!flipping.current && list.some((p) => p.id === pending.pageId)) {
+      flipping.current = true
+      ;(document.activeElement as HTMLElement | null)?.blur()
+      flipRef.current?.next()
+    }
+  }, [pending, visible, list, setPending])
+
+  /** Save, then forget the unlock token and the page text, so the code is needed again. */
+  const relock = async () => {
     await flushAll()
-    setPhase('closing')
-    setTimeout(() => setPhase('closed'), 30) // one frame with the cover open, then swing shut
-  }
-  const backToShelf = async () => {
-    await flushAll()
-    navigate('/')
+    if (!book.data?.locked) return
+    list.forEach((p) => dropPageDoc(p.id))
+    qc.removeQueries({ queryKey: keys.pages(bookId) })
+    useLocks.getState().forget(bookId)
   }
 
-  const newPage = () => {
-    const last = list[list.length - 1]
+  // Leaving the book (shelf link, back button) locks it again too.
+  const relockRef = useRef(relock)
+  relockRef.current = relock
+  useEffect(() => () => void relockRef.current(), [])
+
+  const phaseRef = useRef(phase)
+  phaseRef.current = phase
+  const open = () => {
+    if (phaseRef.current !== 'closed') return
+    phaseRef.current = 'opening'
+    setPhase('opening')
+    setTimeout(() => setPhase('open'), calm ? 0 : 750)
+  }
+  const close = async () => {
+    setPhase('closing') // pages zoom back down…
+    await Promise.all([relock(), new Promise((r) => setTimeout(r, calm ? 0 : 420))])
+    setPhase('shutting') // …then the cover swings shut
+    setTimeout(() => setPhase('closed'), 30)
+  }
+
+  const addSpread = () => {
     addPage.mutate(
-      // New pages keep the look of the last page.
-      { font: last?.font, ink_color: last?.ink_color, paper_style: last?.paper_style, entry_date: localToday() },
+      { count: 2, ...styleOf(list[list.length - 1]), entry_date: localToday() },
       {
-        onSuccess: (page) => {
-          setCurrent(list.length) // the remounted book opens on the new page
-          setActivePage(page.id)
+        onSuccess: (added) => {
+          setCurrent(list.length) // the remounted book opens on the new spread
+          setActivePage(added[0].id)
         },
       },
     )
@@ -107,100 +206,121 @@ export function BookRoute() {
   if (book.isError || pages.isError) {
     return (
       <div className="mx-auto max-w-md p-8 text-center">
-        <p className="mb-4">This book couldn’t be found.</p>
+        <p className="mb-4">This diary couldn’t be opened.</p>
         <Link className="btn btn-primary" to="/">
           Back to your shelf
         </Link>
       </div>
     )
   }
-  if (!book.data || !pages.data) {
-    return <p className="p-10 text-center text-muted">Finding your book…</p>
+  if (!book.data) {
+    return <p className="p-10 text-center text-muted">Finding your diary…</p>
   }
 
-  const step = orientation === 'landscape' ? 2 : 1
-  const atStart = spreadStart === 0
-  const atEnd = spreadStart + step >= list.length
-  const pageLabel =
-    visible.length === 2
-      ? `Pages ${spreadStart + 1}–${spreadStart + 2} of ${list.length}`
-      : `Page ${Math.min(spreadStart + 1, list.length)} of ${list.length}`
-
   // ---------- closed: the cover ----------
-  if (phase !== 'open') {
-    const swinging = phase === 'opening'
+  if (phase === 'closed' || phase === 'opening' || phase === 'shutting') {
+    const swung = phase !== 'closed'
     return (
-      <div className="flex flex-col items-center gap-6 px-4 pt-6 pb-16">
+      <div className="flex flex-col items-center gap-5 px-4 pt-4 pb-12">
         <button
-          onClick={open}
-          aria-label={`Open ${book.data.title}`}
-          className="cover-stage relative w-[min(78vw,360px)] cursor-pointer"
+          onClick={() => unlocked && open()}
+          aria-label={unlocked ? `Open ${book.data.title}` : `${book.data.title} is locked`}
+          className="cover-stage relative cursor-pointer"
+          style={{ width: COVER_WIDTH }}
         >
           <div className="cover-first-page" />
-          <div className={`cover-swing relative ${swinging ? 'is-open' : ''} ${phase === 'closing' ? 'is-open' : ''}`}>
-            <BookCover theme={theme} night={night} title={book.data.title} />
+          <div className={`cover-swing relative ${swung ? 'is-open' : ''}`}>
+            <BookCover theme={theme} night={night} title={book.data.title} locked={book.data.locked && !unlocked} />
           </div>
         </button>
-        <p className="font-hand text-2xl text-muted">{swinging ? 'Opening…' : 'Tap the cover to open'}</p>
+
+        {unlocked ? (
+          <p className="font-hand text-2xl text-muted">{phase === 'opening' ? 'Opening…' : 'Tap the cover to open'}</p>
+        ) : (
+          <UnlockForm bookId={bookId} onUnlocked={open} />
+        )}
+
         <div className="flex flex-wrap items-center justify-center gap-2">
-          <button className="btn btn-ghost" onClick={backToShelf}>
-            ← Shelf
+          <button className="btn btn-ghost" onClick={() => navigate('/')}>
+            Back to shelf
           </button>
           <ThemeSwitch value={book.data.theme} onChange={(t) => updateBook.mutate({ theme: t })} />
+          <DiarySettings book={book.data} />
         </div>
       </div>
     )
   }
 
-  // ---------- open: the pages ----------
-  return (
-    <div className="flex flex-col items-center gap-3 px-2 pt-2 pb-10 sm:px-4">
-      <div className="flex w-full max-w-[1100px] flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <button className="btn btn-ghost" onClick={close} title="Close the book">
-            📕 <span className="hidden sm:inline">Close</span>
-          </button>
-          <h1 className="font-hand truncate text-2xl sm:text-3xl">{book.data.title}</h1>
-        </div>
-        <ThemeSwitch value={book.data.theme} onChange={(t) => updateBook.mutate({ theme: t })} />
-      </div>
+  // ---------- open: the pages fill the window ----------
+  const atStart = spreadStart === 0
+  const atEnd = spreadStart + visible.length >= list.length
+  const pageLabel =
+    visible.length === 2
+      ? `Pages ${spreadStart + 1} and ${spreadStart + 2} of ${list.length}`
+      : `Page ${Math.min(spreadStart + 1, list.length)} of ${list.length}`
+  const ready = pageIds.length > 0 && pageIds.length % 2 === 0 && !!stage && stage.h > 100
 
-      <StylePanel bookId={bookId} page={activePage} />
+  return (
+    <div className="fixed inset-0 z-20 flex flex-col bg-bg pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+      <header className="bars-in relative z-30 flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <button className="btn btn-ghost" onClick={close}>
+            Close book
+          </button>
+          <h1 className="font-hand truncate text-2xl">{book.data.title}</h1>
+        </div>
+        <StylePanel bookId={bookId} page={activePage} />
+        <div className="flex items-center gap-2">
+          <ThemeSwitch value={book.data.theme} onChange={(t) => updateBook.mutate({ theme: t })} />
+          <DiarySettings book={book.data} />
+        </div>
+      </header>
 
       <div
-        className="relative w-full rise"
-        // Keep the whole spread on screen: width follows the window height (page ratio 440:600).
-        style={{ maxWidth: 'min(1100px, max(300px, calc((100dvh - 240px) * 1.4667)))' }}
+        ref={stageRef}
+        className={`relative min-h-0 flex-1 px-2 ${phase === 'closing' ? 'book-zoom-out' : 'book-zoom-in'}`}
       >
-        {pageIds.length > 0 && (
+        {ready ? (
           <FlipBook
-            // remount whenever pages are added/removed or calm mode flips (see FlipBook.tsx)
-            key={`${pageIds.join(',')}|${calm}`}
+            // remount when pages are added/removed, calm mode flips, or the window resizes
+            key={`${pageIds.join(',')}|${calm}|${stage.w}x${stage.h}`}
             ref={flipRef}
             bookId={bookId}
             pageIds={pageIds}
             startPage={Math.min(current, pageIds.length - 1)}
             calm={calm}
+            width={stage.w - 16}
+            height={stage.h}
             onFlip={setCurrent}
-            onOrientation={setOrientation}
+            onOrientation={() => {}}
           />
+        ) : (
+          <p className="p-10 text-center text-muted">Getting the pages ready…</p>
         )}
       </div>
 
-      <nav className="flex items-center gap-3" aria-label="Turn pages">
-        <button className="icon-btn" onClick={() => flipRef.current?.prev()} disabled={atStart} aria-label="Previous page">
-          ‹
-        </button>
-        <span className="min-w-[9rem] text-center text-sm text-muted" aria-live="polite">
-          {pageLabel}
-        </span>
-        <button className="icon-btn" onClick={() => flipRef.current?.next()} disabled={atEnd} aria-label="Next page">
-          ›
-        </button>
-        <button className="btn btn-primary" onClick={newPage} disabled={addPage.isPending}>
-          + New page
-        </button>
-      </nav>
+      <footer className="bars-in relative z-30 flex items-center justify-between gap-2 px-3 py-2">
+        <span className="w-12" aria-hidden />
+        <nav className="flex flex-wrap items-center justify-center gap-2 sm:gap-3" aria-label="Turn pages">
+          <button className="btn btn-ghost" onClick={() => flipRef.current?.prev()} disabled={atStart}>
+            Previous
+          </button>
+          <span className="min-w-[10rem] text-center text-sm text-muted" aria-live="polite">
+            {pageLabel}
+          </span>
+          <button className="btn btn-ghost" onClick={() => flipRef.current?.next()} disabled={atEnd}>
+            Next
+          </button>
+          <button className="btn btn-primary" onClick={addSpread} disabled={addPage.isPending}>
+            Add two pages
+          </button>
+        </nav>
+        <Dustbin
+          pages={visible.map((p) => ({ id: p.id, number: list.indexOf(p) + 1 }))}
+          calm={calm}
+          onThrow={(id) => throwAway.mutateAsync(id)}
+        />
+      </footer>
     </div>
   )
 }
@@ -218,7 +338,7 @@ function ThemeSwitch({ value, onChange }: { value: ThemeId; onChange: (t: ThemeI
             value === t.id ? 'bg-accent text-accent-ink' : 'text-ink hover:bg-bg2'
           }`}
         >
-          {t.emoji} {t.name}
+          {t.name}
         </button>
       ))}
     </div>
