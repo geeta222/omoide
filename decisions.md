@@ -108,3 +108,18 @@
 ### Small dev migration
 **What:** `add_missing_columns()` adds new nullable columns (like `books.lock_hash`) to an existing database on startup.
 **Why:** `create_all` never alters existing tables, so diaries made before this change would crash the server. This is still a stopgap until Alembic.
+
+## Feedback round 2: full-window pages, fixed-size pages, dustbin
+
+### The open diary fills the window
+**What:** Opening the book zooms the spread smoothly (about 0.7 s) into a full-window view, with a slim bar on top (close, title, writing style, theme, settings) and one at the bottom (page turning, "Add two pages", the dustbin). Closing zooms back to the cover. The spread is sized to the space that's left, so the pages always fill it whatever the window size. This replaces "Bigger book" above. Below 720px wide it shows one page at a time.
+**Why:** The pages were still too small to write much on.
+
+### Pages hold a fixed amount, like paper
+**What:** A page no longer scrolls. When the writing reaches the bottom it carries on at the top of the next page, and the page turns by itself when needed. At the end of the diary, two new pages are added. A word that doesn't fit moves over whole. A long paste is split across as many pages as it needs. Typing in the middle of a full page is refused, and the page shows "This page is full".
+**How:** After each change the editor checks whether the page overflows. If it does, it undoes that change and passes the extra text (`lib/pageFit.ts`, which uses a hidden copy of the page to measure how much fits) on to the next page. Keys typed while the page is turning, or while new pages are being created, are held and added in order, so nothing is lost even when typing fast. Remote changes from Yjs and IME composition are left alone.
+**Why:** Endless scrolling inside a small page didn't feel like a diary.
+
+### Dustbin
+**What:** A small bin sits outside the book, at the bottom right. Clicking it asks which of the two open pages to throw away. The chosen page crumples into a ball and flies in an arc into the bin, whose lid opens and bumps shut. The page is then deleted, and a blank page is added if needed to keep facing pages even. Calm mode skips the animation.
+**Why no undo:** Asking which page to throw away is already a deliberate step. An undo bin can come later if it's missed.

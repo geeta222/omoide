@@ -10,6 +10,8 @@ A diary that looks and feels like a real book: themes with falling petals, handw
 - A shelf with many diaries. Create, **name / rename**, delete, and pick a theme per diary.
 - An optional **lock code** per diary. The server refuses its pages until the code is entered, and your account password can reset a forgotten code.
 - A book cover that opens and closes. The diary always shows **two facing pages** (one at a time on phones), and "Add two pages" adds a whole spread.
+- Opening a diary **zooms it to fill the window**. Pages hold a **fixed amount** like real paper: writing carries on onto the next page, turning the page and adding new ones when needed.
+- A little **dustbin** beside the book: pick a page and watch it crumple and fly into the bin.
 - **Sakura** (falling petals) and **Autumn** (falling maple leaves) themes, each with a **night mode**.
 - **Calm mode** turns off all motion. It also switches on automatically when the OS is set to reduce motion.
 - Handwriting fonts: Caveat, Dancing Script, Homemade Apple and Indie Flower. Hover a font to preview it on your page.

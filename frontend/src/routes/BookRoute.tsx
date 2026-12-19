@@ -63,7 +63,7 @@ export function BookRoute() {
   const night = usePrefs((s) => s.nightMode)
   const setTheme = usePrefs((s) => s.setTheme)
   const calm = useCalm()
-  const { activePageId, setActivePage, carry, setCarry, pending, setPending } = useBookUi()
+  const { activePageId, setActivePage, carry, setCarry, pending, setPending, patchPending } = useBookUi()
 
   const [phase, setPhase] = useState<Phase>('closed')
   const [current, setCurrent] = useState(0)
@@ -134,33 +134,56 @@ export function BookRoute() {
       setPending({ pageId: next.id, text: carry.text, ready: false, from: carry.fromPageId })
       return
     }
-    // Last page is full: add two new pages and carry on there.
+    // Last page is full: add two new pages and carry on there. Keys typed while they're
+    // being created are kept in the pending text.
+    setPending({ pageId: null, text: carry.text, ready: false, from: carry.fromPageId })
     addPage.mutate(
       { count: 2, ...styleOf(list[list.length - 1]), entry_date: localToday() },
       {
         onSuccess: (added) => {
           setCurrent(list.length)
-          setPending({ pageId: added[0].id, text: carry.text, ready: false, from: carry.fromPageId })
+          patchPending({ pageId: added[0].id })
         },
+        onError: () => setPending(null),
       },
     )
-  }, [carry, list, addPage, setCarry, setPending])
+  }, [carry, list, addPage, setCarry, setPending, patchPending])
+
+  // While writing is on its way to the next page the book may remount (new pages) and drop
+  // focus; keep catching keystrokes so none of them are lost in between.
+  const handingOff = pending !== null
+  useEffect(() => {
+    if (!handingOff) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return
+      const el = document.activeElement as HTMLElement | null
+      if (el?.isContentEditable || el?.closest('input, textarea, select')) return // something else has it
+      const ch = e.key === 'Enter' ? '\n' : e.key.length === 1 ? e.key : null
+      const s = useBookUi.getState()
+      if (ch === null || !s.pending) return
+      e.preventDefault()
+      s.patchPending({ text: s.pending.text + ch })
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [handingOff])
 
   // Turn the page if the next one isn't in view, then hand it the cursor.
+  // (Depends on the target, not the text, so buffered keystrokes don't restart the timer.)
   const flipping = useRef(false)
+  const pendingTarget = pending && !pending.ready ? pending.pageId : null
   useEffect(() => {
-    if (!pending || pending.ready) return
-    if (visible.some((p) => p.id === pending.pageId)) {
+    if (!pendingTarget) return
+    if (visible.some((p) => p.id === pendingTarget)) {
       flipping.current = false
-      const id = setTimeout(() => setPending({ ...pending, ready: true }), 60)
+      const id = setTimeout(() => patchPending({ ready: true }), 60)
       return () => clearTimeout(id)
     }
-    if (!flipping.current && list.some((p) => p.id === pending.pageId)) {
+    if (!flipping.current && list.some((p) => p.id === pendingTarget)) {
       flipping.current = true
-      ;(document.activeElement as HTMLElement | null)?.blur()
       flipRef.current?.next()
     }
-  }, [pending, visible, list, setPending])
+  }, [pendingTarget, visible, list, patchPending])
 
   /** Save, then forget the unlock token and the page text, so the code is needed again. */
   const relock = async () => {

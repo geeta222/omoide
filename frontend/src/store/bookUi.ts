@@ -10,11 +10,14 @@ interface BookUiState {
   /** A full page asks for its overflow to continue on the next page. */
   carry: { fromPageId: string; text: string } | null
   /** The page that should receive carried text and the cursor, once it's on screen. */
-  pending: { pageId: string; text: string; ready: boolean; from: string } | null
+  /** Writing on its way to the next page. pageId is null while that page is still being created. */
+  pending: { pageId: string | null; text: string; ready: boolean; from: string } | null
   /** A short message on one page's footer (e.g. "This page is full"). */
   notice: { pageId: string; text: string; at: number } | null
   setCarry: (carry: BookUiState['carry']) => void
   setPending: (pending: BookUiState['pending']) => void
+  /** Change the pending hand-off without losing keys typed meanwhile. */
+  patchPending: (patch: Partial<NonNullable<BookUiState['pending']>>) => void
   showNotice: (pageId: string, text: string) => void
   setActivePage: (id: string | null) => void
   setPreviewFont: (id: FontId | null) => void
@@ -30,6 +33,7 @@ export const useBookUi = create<BookUiState>()((set) => ({
   notice: null,
   setCarry: (carry) => set({ carry }),
   setPending: (pending) => set({ pending }),
+  patchPending: (patch) => set((s) => (s.pending ? { pending: { ...s.pending, ...patch } } : {})),
   showNotice: (pageId, text) => set({ notice: { pageId, text, at: Date.now() } }),
   setActivePage: (activePageId) => set({ activePageId }),
   setPreviewFont: (previewFont) => set({ previewFont }),

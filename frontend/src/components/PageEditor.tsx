@@ -129,10 +129,15 @@ function BoundEditor({ pageId, doc, placeholder }: { pageId: string; doc: Y.Doc;
   const pending = useBookUi((s) => (s.pending?.pageId === pageId && s.pending.ready ? s.pending : null))
   useEffect(() => {
     if (!editor || !pending) return
-    const { setPending, setCarry } = useBookUi.getState()
+    // Take focus first, then read the freshest text (keys typed during the page turn were
+    // appended to it), so not a single keystroke can land back on the full page.
+    // (TipTap's focus() waits a frame; ProseMirror's view.focus() is immediate.)
+    editor.commands.setTextSelection(editor.state.doc.content.size)
+    editor.view.focus()
+    const { setPending, setCarry, pending: latest } = useBookUi.getState()
+    const text = latest?.pageId === pageId ? latest.text : pending.text
     setPending(null)
-    editor.commands.focus('end')
-    const rest = pending.text ? fillAtEnd(editor, pending.text) : ''
+    const rest = text ? fillAtEnd(editor, text) : ''
     editor.commands.focus('end')
     if (rest) setCarry({ fromPageId: pageId, text: rest }) // still more: keep going
   }, [editor, pending, pageId])
