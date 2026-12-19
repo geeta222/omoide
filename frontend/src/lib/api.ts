@@ -1,0 +1,106 @@
+import { useAuth } from '../store/auth'
+
+// Empty in dev (Vite proxies /api). Set VITE_API_URL when the API lives on another origin.
+export const API_BASE: string = import.meta.env.VITE_API_URL ?? ''
+
+export type ThemeId = 'sakura' | 'autumn'
+export type FontId = 'caveat' | 'dancing-script' | 'homemade-apple' | 'indie-flower'
+export type InkColor = 'black' | 'blue' | 'brown' | 'pink'
+export type PaperStyle = 'lined' | 'plain' | 'dotted'
+
+export interface Settings {
+  timezone: string
+  reminder_time: string | null // "HH:MM:SS"
+  night_mode: boolean
+  calm_mode: boolean
+}
+
+export interface Me {
+  id: string
+  email: string
+  display_name: string | null
+  settings: Settings
+}
+
+export interface Book {
+  id: string
+  title: string
+  theme: ThemeId
+  created_at: string
+  page_count: number
+}
+
+export interface Page {
+  id: string
+  book_id: string
+  position: number
+  entry_date: string // "YYYY-MM-DD"
+  font: FontId
+  ink_color: InkColor
+  paper_style: PaperStyle
+  created_at: string
+  updated_at: string
+  snapshot_at: string | null
+}
+
+export interface Quote {
+  id: number
+  text: string
+  author: string | null
+  mood: string
+}
+
+export class ApiError extends Error {
+  readonly status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
+interface RequestOptions {
+  method?: string
+  json?: unknown
+  body?: BodyInit
+  keepalive?: boolean
+}
+
+export async function request(path: string, opts: RequestOptions = {}): Promise<Response> {
+  const headers: Record<string, string> = {}
+  const token = useAuth.getState().token
+  if (token) headers.Authorization = `Bearer ${token}`
+  let body = opts.body
+  if (opts.json !== undefined) {
+    headers['Content-Type'] = 'application/json'
+    body = JSON.stringify(opts.json)
+  } else if (body !== undefined) {
+    headers['Content-Type'] = 'application/octet-stream'
+  }
+
+  let res: Response
+  try {
+    res = await fetch(`${API_BASE}/api${path}`, { method: opts.method ?? 'GET', headers, body, keepalive: opts.keepalive })
+  } catch {
+    throw new ApiError(0, "Can't reach the server. Check your connection.")
+  }
+
+  if (!res.ok) {
+    if (res.status === 401 && token) useAuth.getState().logout()
+    let message = res.statusText || 'Something went wrong'
+    try {
+      const data = await res.json()
+      if (typeof data.detail === 'string') message = data.detail
+      else if (Array.isArray(data.detail) && data.detail[0]?.msg) message = data.detail[0].msg
+    } catch {
+      /* not JSON */
+    }
+    throw new ApiError(res.status, message)
+  }
+  return res
+}
+
+export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T> {
+  const res = await request(path, opts)
+  if (res.status === 204) return undefined as T
+  return (await res.json()) as T
+}
