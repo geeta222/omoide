@@ -1,0 +1,9 @@
+fastapi[standard]>=0.168,<0.169
+uvicorn[standard]>=0.58
+sqlalchemy>=2.1,<2.2
+pydantic>=2.14
+pydantic-settings>=2.16
+email-validator>=2.4
+pyjwt>=2.15
+bcrypt>=5.1
+psycopg[binary]>=3.3

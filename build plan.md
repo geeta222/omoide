@@ -1,0 +1,227 @@
+# omoide – Build Plan 🛠️
+
+> A step-by-step plan to build Nikki, from an empty folder to a launched app.
+> Time needed: about **17 weeks** at **10–12 hours a week**. The weeks are rough guesses.
+
+---
+
+## How to Use This Plan
+
+- Go **milestone by milestone**. Finish one fully before starting the next.
+- **Deploy at the end of every milestone**, so you always have a working app online.
+- Tick the boxes `[x]` as you finish tasks.
+- If exams or placements get busy, **pause after a milestone**, not in the middle of one.
+
+---
+
+## Milestone 0: Setup (Week 0) 🧰
+
+Get everything ready before writing features.
+
+- [ ] Create a GitHub repo with two folders: `frontend/` and `backend/`
+- [ ] Frontend: React + Vite
+- [ ] Backend: FastAPI
+- [ ] Docker Compose that runs PostgreSQL and Redis with one command
+- [ ] A basic GitHub Actions check that runs on every push
+- [ ] Create a `decisions.md` file. Every time you choose something (a library, a design), write **what** you chose and **why**. These become your interview answers.
+
+**Done when:** `docker compose up` starts everything, and a "Hello Nikki" page loads.
+
+---
+
+## Milestone 1: The Diary 📖 (Weeks 1–3)
+
+The basic diary that looks and feels real.
+
+### Book Look
+- [ ] Book that opens and closes, with a cover animation
+- [ ] Page flipping (use `react-pageflip`)
+- [ ] Date and time bar on every page
+
+### Themes
+- [ ] Theme system: each theme is **one config file** (colors as CSS variables, cover image, animation type)
+- [ ] 🌸 Sakura theme with falling petals
+- [ ] 🍁 Autumn theme with falling maple leaves
+- [ ] Night mode for every theme
+- [ ] Calm mode switch that turns off the animations
+
+### Fonts and Paper
+- [ ] Handwriting fonts (Caveat, Dancing Script, Homemade Apple, Indie Flower), loaded only when picked
+- [ ] Font picker with live preview
+- [ ] Ink colors and paper styles (lined, plain, dotted)
+
+### Writing
+- [ ] Text editor using **TipTap**
+- [ ] ⚠️ **Important:** save each page as a **Yjs document** from day one, even though there's no sharing yet. Live collaboration and offline mode plug straight into Yjs later, so you won't have to rewrite the editor.
+- [ ] Autosave (no Save button)
+
+### Accounts and Data
+- [ ] Sign up and log in
+- [ ] Database tables: `users`, `books`, `pages`
+- [ ] Create more than one book, and add pages to a book
+
+### Quotes
+- [ ] Simple quote reminder inside the app (push notifications come later)
+
+**Done when:** you can sign up, create a book, pick a theme and font, write, flip pages, refresh, and everything is still there. **Deploy it.**
+
+---
+
+## Milestone 2: Drawing and Stickers 🎨 (Weeks 4–5)
+
+### Drawing
+- [ ] Drawing layer on top of each page (pen, eraser, colors)
+- [ ] Smooth strokes with `perfect-freehand`
+- [ ] Smooth the points before saving (Ramer–Douglas–Peucker) to keep data small
+- [ ] Save drawings inside the page's Yjs document
+
+### Stickers
+- [ ] Paste an image straight from the clipboard (copy from Pinterest, then Ctrl+V or long-press paste)
+- [ ] Upload straight to storage (S3 or Cloudinary) with a presigned URL
+- [ ] Convert to WebP to keep files small
+- [ ] Automatic background removal
+- [ ] Move, resize and rotate stickers on the page
+- [ ] Safety checks: real file type, size limit, remove location data (EXIF)
+- [ ] Store each image only once (hash check)
+- [ ] "My stickers" collection to reuse old stickers
+
+**Done when:** you paste a Pinterest image and it shows up as a cut-out sticker, and drawings stay after a refresh. **Deploy it.**
+
+---
+
+## Milestone 3: Sharing and Writing Together 👫 (Weeks 6–9)
+
+The most important milestone, because this is what makes Nikki special.
+
+### Sharing
+- [ ] `shares` table that stores who has access, to what (a page or a book) and which access (read only or read + write)
+- [ ] Invite links that expire
+- [ ] Share one page, or a whole book (new pages in the book are shared too)
+- [ ] Change access anytime
+- [ ] "Shared with" list
+- [ ] The friend sees **only** what was shared, and other pages and books don't exist for them
+
+### Live Collaboration
+- [ ] WebSocket server in FastAPI with one "room" per page
+- [ ] ⚠️ **Important:** build the server as a **simple relay**. It receives updates, checks permissions, saves them and passes them on, **without reading what's inside**. This makes adding encryption in Milestone 4 easy.
+- [ ] The server rejects any update from a read-only user. Hiding buttons in the UI is not enough.
+- [ ] Live cursors and a "Rahul is here" bubble (Yjs awareness)
+- [ ] Each person's writing marked with their name
+- [ ] Undo only your own changes (Yjs UndoManager)
+- [ ] Reconnect after the internet drops, sending only the missed changes
+- [ ] Redis pub/sub so friends on different servers still see each other
+- [ ] Removing a friend kicks them out of the room instantly
+
+### Testing
+- [ ] Playwright test that opens **two browsers** and checks that both see the same page
+- [ ] Test that a read-only friend can't change anything
+
+**Done when:** two people edit the same page live, read only really is read only, and removing access works instantly. **Deploy it.**
+
+> ✅ **Resume checkpoint:** at this point, Nikki is good enough to put on your resume.
+
+---
+
+## Milestone 4: Privacy and Offline 🔒 (Weeks 10–12)
+
+### Offline
+- [ ] Save pages in the browser too (`y-indexeddb`)
+- [ ] Write with no internet, and sync automatically when back online
+- [ ] Make the app installable on phones (PWA)
+
+### End-to-End Encryption
+- [ ] Create the keys in the browser with the Web Crypto API
+- [ ] Each user gets a key pair (a public key and a private key)
+- [ ] Each book and page gets its own lock key
+- [ ] Encrypt every update **before** it leaves the browser
+- [ ] To share, lock the book or page key with the friend's public key
+- [ ] When a friend is removed, change the key
+- [ ] Browsers save regular snapshots, since the server can't read or merge the data
+
+### Account Safety
+- [ ] **Recovery key** shown at sign-up, so a forgotten password doesn't mean a lost diary
+- [ ] **Link a new device** by scanning a QR code from the old one
+- [ ] **Diary lock**: open the book with a fingerprint or face (passkeys/WebAuthn)
+
+**Done when:** the database shows only scrambled data, a new laptop works after scanning the QR code, and the recovery key brings back an account. **Deploy it.**
+
+---
+
+## Milestone 5: AI Features 🤖 (Weeks 13–14)
+
+Everything runs **in the browser**, so no diary text is sent anywhere.
+
+- [ ] Run AI in a **Web Worker** so typing never lags
+- [ ] Set up Transformers.js and cache the models after the first download
+- [ ] **Mood detection** after each save
+- [ ] **Mood calendar** and monthly mood trends
+- [ ] **Mood-based quotes** picked from a real quote dataset (never made up by AI)
+- [ ] **Smart search** ("when was I stressed about exams?") using embeddings stored in IndexedDB
+- [ ] **Writing prompts** when a page is empty (start simple)
+- [ ] **Gentle care**: show support resources if mood stays very low for a long time
+
+### Measure
+- [ ] Hand-label 100 entries and check mood accuracy
+- [ ] Time how long the AI takes on a mid-range phone
+
+**Done when:** mood and search work offline on a phone without slowing down typing. **Deploy it.**
+
+---
+
+## Milestone 6: Make It Production-Ready ⚙️ (Weeks 15–16)
+
+### Reminders and Notifications
+- [ ] Push notifications for quote reminders
+- [ ] Job queue (Redis + ARQ) that sends each reminder once, at the right local time
+- [ ] Notification when a friend writes on a shared page
+
+### Quality
+- [ ] Unit tests (pytest for the backend, Vitest for the frontend)
+- [ ] GitHub Actions to test and deploy automatically
+- [ ] Sentry for errors, and Grafana dashboards
+- [ ] Rate limits on uploads and requests
+
+### Measure Performance
+- [ ] Load test with k6: how many friends can edit one page at once, and how fast changes sync
+- [ ] Book animation and drawing at 60 fps on a budget phone
+- [ ] Lighthouse score of 90+
+
+**Done when:** you have real numbers for everything above.
+
+---
+
+## Milestone 7: Launch and Show It Off 🚀 (Week 17+)
+
+- [ ] Launch to college friends and collect feedback
+- [ ] Add PostHog to track users and how many keep writing after 4 weeks
+- [ ] README with an architecture diagram and a "design decisions" section (copy from `decisions.md`)
+- [ ] 60-second demo video and screenshots
+- [ ] Update your resume bullets with real numbers
+- [ ] **Bonus:** publish the encrypted relay server as an open-source package
+
+---
+
+## Extras (Only If Time Allows) ✨
+
+- [ ] More themes: 🌧️ Rainy Day, ❄️ Winter, 🌊 Ocean, ☕ Vintage
+- [ ] Page history: see older versions of a page and restore them
+- [ ] Export a book as a PDF
+- [ ] Time capsule: entries that stay locked until a future date
+- [ ] Search stickers by words, and mood-based sticker suggestions
+- [ ] Voice diary *(low priority: big feature)*
+- [ ] Monthly reflection with a small AI model *(low priority: slow on phones)*
+
+---
+
+## Quick Summary 📋
+
+| Milestone | What you build | Weeks |
+|---|---|---|
+| 0 | Setup | 0 |
+| 1 | Diary, themes, fonts, writing | 1–3 |
+| 2 | Drawing and stickers | 4–5 |
+| 3 | Sharing and live writing together ✅ resume-ready | 6–9 |
+| 4 | Encryption, offline, recovery, diary lock | 10–12 |
+| 5 | AI features | 13–14 |
+| 6 | Production-ready, with numbers | 15–16 |
+| 7 | Launch | 17+ |
