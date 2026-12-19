@@ -8,7 +8,11 @@ from .models import Quote
 QUOTES: list[tuple[str, str, str]] = [
     ("Fill your paper with the breathings of your heart.", "William Wordsworth", "calm"),
     ("Keep a diary, and someday it'll keep you.", "Mae West", "happy"),
-    ("The life of every man is a diary in which he means to write one story, and writes another.", "J. M. Barrie", "calm"),
+    (
+        "The life of every man is a diary in which he means to write one story, and writes another.",
+        "J. M. Barrie",
+        "calm",
+    ),
     ("Fall seven times, stand up eight.", "Japanese proverb", "stressed"),
     ("Even monkeys fall from trees.", "Japanese proverb", "sad"),
     ("I write because I don't know what I think until I read what I say.", "Flannery O'Connor", "calm"),

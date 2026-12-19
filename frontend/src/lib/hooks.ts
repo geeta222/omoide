@@ -83,7 +83,7 @@ export function usePage(bookId: string, pageId: string): Page | undefined {
 export function useAddPage(bookId: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (body: Partial<Pick<Page, 'font' | 'ink_color' | 'paper_style'>>) =>
+    mutationFn: (body: Partial<Pick<Page, 'font' | 'ink_color' | 'paper_style' | 'entry_date'>>) =>
       api<Page>(`/books/${bookId}/pages`, { method: 'POST', json: body }),
     onSuccess: (page) => {
       qc.setQueryData<Page[]>(keys.pages(bookId), (old) => [...(old ?? []), page])

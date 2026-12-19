@@ -1,12 +1,12 @@
-# Nikki – A Diary You Can Share 🌸
+# Omoide – A Diary You Can Share 🌸
 
-> *"Nikki" (日記) means "diary" in Japanese. This is a working name, so you can change it.*
+> *"Omoide" (思い出) means "memories" in Japanese.*
 
 ---
 
 ## What is this project?
 
-Nikki is an online diary that looks and feels like a real book.
+Omoide is an online diary that looks and feels like a real book.
 You can write your thoughts, add stickers and share pages with friends.
 You choose **exactly which page or which book** a friend can see, and whether they can only read it or also write in it. **Everything else stays private.**
 

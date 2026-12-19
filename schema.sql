@@ -1,5 +1,5 @@
 -- =====================================================================
---  Nikki – Database Schema (Supabase / PostgreSQL)
+--  Omoide – Database Schema (Supabase / PostgreSQL)
 -- =====================================================================
 --  Login, email and passwords are handled by Supabase Auth (auth.users).
 --  Diary content is end-to-end encrypted, so pages are stored only as

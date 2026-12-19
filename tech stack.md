@@ -1,4 +1,4 @@
-# Nikki – Tech Stack 🧱
+# Omoide – Tech Stack 🧱
 
 > Which tools we use, and **why** we picked each one.
 > Every choice either matches what you already know or makes one of the hard features easier.
@@ -139,7 +139,7 @@
 ## 6. App Install and Notifications 📱
 
 ### vite-plugin-pwa
-- Makes Nikki **installable** on phones like a real app.
+- Makes Omoide **installable** on phones like a real app.
 - Helps it **work offline**.
 
 ---

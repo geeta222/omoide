@@ -1,0 +1,31 @@
+import { useEffect, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+import { useMe } from '../lib/hooks'
+import { usePrefs } from '../store/prefs'
+import { QuoteReminder } from './QuoteCard'
+import { SettingsMenu } from './SettingsMenu'
+
+export function AppShell({ children }: { children: ReactNode }) {
+  const me = useMe()
+  const settings = me.data?.settings
+
+  // The server's copy of night/calm mode wins once it arrives (e.g. set on another device).
+  useEffect(() => {
+    if (!settings) return
+    usePrefs.setState({ nightMode: settings.night_mode, calmMode: settings.calm_mode })
+  }, [settings])
+
+  return (
+    <div className="relative z-10 min-h-dvh">
+      <header className="mx-auto flex max-w-[1100px] items-center justify-between px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2">
+        <Link to="/" className="flex items-baseline gap-2" aria-label="Omoide home">
+          <span className="font-hand text-3xl text-accent">omoide</span>
+          <span className="text-xs tracking-[0.3em] text-muted">思い出</span>
+        </Link>
+        <SettingsMenu />
+      </header>
+      <main>{children}</main>
+      <QuoteReminder />
+    </div>
+  )
+}

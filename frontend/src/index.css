@@ -1,0 +1,295 @@
+@import 'tailwindcss';
+
+/* Theme colors come from CSS variables set by applyTheme() (src/themes). */
+@theme inline {
+  --color-bg: var(--c-bg);
+  --color-bg2: var(--c-bg2);
+  --color-surface: var(--c-surface);
+  --color-paper: var(--c-paper);
+  --color-line: var(--c-line);
+  --color-ink: var(--c-text);
+  --color-muted: var(--c-muted);
+  --color-accent: var(--c-accent);
+  --color-accent-ink: var(--c-accent-text);
+  --color-border: var(--c-border);
+  --font-ui: ui-rounded, 'SF Pro Rounded', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-hand: 'Caveat', 'Segoe Print', 'Bradley Hand', cursive;
+}
+
+/* Sakura day as a fallback before JS runs. */
+:root {
+  --c-bg: #fdf1f4;
+  --c-bg2: #f7dbe5;
+  --c-surface: rgba(255, 255, 255, 0.78);
+  --c-paper: #fffaf7;
+  --c-line: #f1cbd7;
+  --c-text: #4a2e38;
+  --c-muted: #93707c;
+  --c-accent: #d9668c;
+  --c-accent-text: #fff;
+  --c-border: #f0cdd9;
+  --line-h: 2rem;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-ui);
+  color: var(--c-text);
+  background:
+    radial-gradient(1200px 600px at 10% -10%, var(--c-bg2), transparent 60%),
+    radial-gradient(900px 500px at 110% 110%, var(--c-bg2), transparent 60%),
+    var(--c-bg);
+  background-attachment: fixed;
+  transition:
+    background-color 0.4s ease,
+    color 0.4s ease;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+
+/* ---------- small UI pieces ---------- */
+.glass {
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border-radius: 999px;
+  padding: 0.5rem 1rem;
+  font-weight: 600;
+  font-size: 0.9rem;
+  min-height: 2.5rem;
+  transition:
+    transform 0.15s ease,
+    background-color 0.2s ease,
+    opacity 0.2s;
+  cursor: pointer;
+}
+.btn:active {
+  transform: scale(0.97);
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.btn-primary {
+  background: var(--c-accent);
+  color: var(--c-accent-text);
+}
+.btn-ghost {
+  background: transparent;
+  color: var(--c-text);
+  border: 1px solid var(--c-border);
+}
+.btn-ghost:hover {
+  background: var(--c-surface);
+}
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 999px;
+  color: var(--c-text);
+  border: 1px solid var(--c-border);
+  background: var(--c-surface);
+  cursor: pointer;
+}
+.icon-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.field {
+  width: 100%;
+  border-radius: 0.75rem;
+  border: 1px solid var(--c-border);
+  background: var(--c-paper);
+  color: var(--c-text);
+  padding: 0.65rem 0.85rem;
+  font-size: 1rem;
+}
+
+/* ---------- book cover ---------- */
+.book-cover {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  border-radius: 6px 14px 14px 6px;
+  background:
+    var(--cover-texture, none),
+    linear-gradient(140deg, var(--c-cover-a), var(--c-cover-b));
+  color: var(--c-cover-text);
+  box-shadow:
+    inset 10px 0 0 var(--c-cover-spine),
+    inset 12px 0 6px rgba(0, 0, 0, 0.25),
+    0 18px 40px -12px rgba(0, 0, 0, 0.45),
+    0 4px 10px rgba(0, 0, 0, 0.15);
+  overflow: hidden;
+}
+.book-cover::after {
+  /* page edges peeking out on the right */
+  content: '';
+  position: absolute;
+  inset: 3% 0 3% auto;
+  width: 5px;
+  background: repeating-linear-gradient(to bottom, #f6efe6 0 2px, #e3d8ca 2px 3px);
+  border-radius: 0 3px 3px 0;
+}
+.book-cover .emblem {
+  color: var(--c-cover-emblem);
+}
+
+/* opening / closing the cover */
+.cover-stage {
+  perspective: 1800px;
+}
+.cover-swing {
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  transition: transform 0.85s cubic-bezier(0.6, 0.05, 0.3, 1);
+}
+.cover-swing.is-open {
+  transform: rotateY(-108deg);
+}
+.cover-first-page {
+  position: absolute;
+  inset: 0;
+  border-radius: 4px 10px 10px 4px;
+  background: var(--c-paper);
+  box-shadow: inset 8px 0 18px -10px rgba(0, 0, 0, 0.35);
+}
+
+/* ---------- diary paper ---------- */
+.diary-page {
+  /* page-flip positions this element; everything visual lives on .paper */
+  background: var(--c-paper);
+}
+.paper {
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--c-paper);
+  color: var(--page-ink, var(--c-text));
+  overflow: hidden;
+}
+.paper.is-left {
+  box-shadow: inset -18px 0 24px -20px rgba(0, 0, 0, 0.35);
+}
+.paper.is-right {
+  box-shadow: inset 18px 0 24px -20px rgba(0, 0, 0, 0.35);
+}
+.paper-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 1.4rem;
+  scrollbar-width: thin;
+  background-attachment: local;
+}
+.paper-lined .paper-body {
+  background-image: linear-gradient(
+    to bottom,
+    transparent calc(var(--line-h) - 1px),
+    var(--c-line) calc(var(--line-h) - 1px),
+    var(--c-line) var(--line-h)
+  );
+  background-size: 100% var(--line-h);
+}
+.paper-dotted .paper-body {
+  background-image: radial-gradient(circle, var(--c-line) 1.3px, transparent 1.7px);
+  background-size: 1.25rem 1.25rem;
+  background-position: 0.3rem 0.3rem;
+}
+
+/* ---------- the editor ---------- */
+.diary-text {
+  min-height: 100%;
+  outline: none;
+  font-family: var(--page-font, var(--font-hand));
+  font-size: var(--page-size, 1.6rem);
+  line-height: var(--line-h);
+  color: var(--page-ink, var(--c-text));
+  caret-color: var(--page-ink, var(--c-accent));
+  overflow-wrap: anywhere;
+  padding-bottom: var(--line-h);
+}
+.diary-text p,
+.diary-text li {
+  margin: 0;
+  line-height: var(--line-h);
+}
+.diary-text h1,
+.diary-text h2 {
+  margin: 0;
+  line-height: calc(var(--line-h) * 2);
+  font-size: 1.3em;
+  font-weight: 700;
+}
+.diary-text ul,
+.diary-text ol {
+  margin: 0;
+  padding-left: 1.4em;
+}
+.diary-text blockquote {
+  margin: 0;
+  padding-left: 0.8em;
+  border-left: 3px solid var(--c-line);
+}
+.diary-text strong {
+  font-weight: 700;
+}
+.diary-text p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: var(--c-muted);
+  opacity: 0.55;
+}
+
+/* ---------- motion ---------- */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.rise {
+  animation: rise 0.45s ease both;
+}
+
+[data-calm='true'] *,
+[data-calm='true'] *::before,
+[data-calm='true'] *::after {
+  animation-duration: 0.001ms !important;
+  transition-duration: 0.001ms !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}

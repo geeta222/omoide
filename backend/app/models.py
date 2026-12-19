@@ -19,6 +19,7 @@ from sqlalchemy import (
     String,
     Text,
     Time,
+    TypeDecorator,
     Uuid,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -30,6 +31,23 @@ def utcnow() -> datetime:
     return datetime.now(UTC)
 
 
+class UTCDateTime(TypeDecorator):
+    """Timezone-aware datetimes everywhere. SQLite drops the zone, so add UTC back on read."""
+
+    impl = DateTime(timezone=True)
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        if value is not None and value.tzinfo is None:
+            value = value.replace(tzinfo=UTC)
+        return value.astimezone(UTC) if value is not None else None
+
+    def process_result_value(self, value, dialect):
+        if value is not None and value.tzinfo is None:
+            value = value.replace(tzinfo=UTC)
+        return value
+
+
 class User(Base):
     __tablename__ = "users"
 
@@ -38,20 +56,16 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(100))
     display_name: Mapped[str | None] = mapped_column(String(80))
     public_key: Mapped[str | None] = mapped_column(Text)  # Milestone 4
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
-    settings: Mapped["UserSettings"] = relationship(
-        back_populates="user", cascade="all, delete-orphan", uselist=False
-    )
+    settings: Mapped["UserSettings"] = relationship(back_populates="user", cascade="all, delete-orphan", uselist=False)
     books: Mapped[list["Book"]] = relationship(back_populates="owner", cascade="all, delete-orphan")
 
 
 class UserSettings(Base):
     __tablename__ = "settings"
 
-    user_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
-    )
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     timezone: Mapped[str] = mapped_column(String(64), default="UTC")
     reminder_time: Mapped[time | None] = mapped_column(Time)  # null = quote reminders off
     night_mode: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -65,13 +79,11 @@ class Book(Base):
     __tablename__ = "books"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    owner_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), index=True
-    )
+    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     title: Mapped[str] = mapped_column(String(120), default="My Diary")
     theme: Mapped[str] = mapped_column(String(32), default="sakura")
     owner_key: Mapped[str | None] = mapped_column(Text)  # Milestone 4
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
     owner: Mapped[User] = relationship(back_populates="books")
     pages: Mapped[list["Page"]] = relationship(
@@ -93,9 +105,9 @@ class Page(Base):
     page_key: Mapped[str | None] = mapped_column(Text)  # Milestone 4
     # The whole page as one Yjs update. The server never decodes it.
     snapshot: Mapped[bytes | None] = mapped_column(LargeBinary)
-    snapshot_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    snapshot_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
     book: Mapped[Book] = relationship(back_populates="pages")
 

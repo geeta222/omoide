@@ -1,6 +1,6 @@
 # omoide – Build Plan 🛠️
 
-> A step-by-step plan to build Nikki, from an empty folder to a launched app.
+> A step-by-step plan to build Omoide, from an empty folder to a launched app.
 > Time needed: about **17 weeks** at **10–12 hours a week**. The weeks are rough guesses.
 
 ---
@@ -18,14 +18,14 @@
 
 Get everything ready before writing features.
 
-- [ ] Create a GitHub repo with two folders: `frontend/` and `backend/`
-- [ ] Frontend: React + Vite
-- [ ] Backend: FastAPI
-- [ ] Docker Compose that runs PostgreSQL and Redis with one command
-- [ ] A basic GitHub Actions check that runs on every push
-- [ ] Create a `decisions.md` file. Every time you choose something (a library, a design), write **what** you chose and **why**. These become your interview answers.
+- [x] Create a GitHub repo with two folders: `frontend/` and `backend/`
+- [x] Frontend: React + Vite
+- [x] Backend: FastAPI
+- [x] Docker Compose that runs PostgreSQL and Redis with one command
+- [x] A basic GitHub Actions check that runs on every push
+- [x] Create a `decisions.md` file. Every time you choose something (a library, a design), write **what** you chose and **why**. These become your interview answers.
 
-**Done when:** `docker compose up` starts everything, and a "Hello Nikki" page loads.
+**Done when:** `docker compose up` starts everything, and a "Hello Omoide" page loads.
 
 ---
 
@@ -34,34 +34,34 @@ Get everything ready before writing features.
 The basic diary that looks and feels real.
 
 ### Book Look
-- [ ] Book that opens and closes, with a cover animation
-- [ ] Page flipping (use `react-pageflip`)
-- [ ] Date and time bar on every page
+- [x] Book that opens and closes, with a cover animation
+- [x] Page flipping (use `react-pageflip`)
+- [x] Date and time bar on every page
 
 ### Themes
-- [ ] Theme system: each theme is **one config file** (colors as CSS variables, cover image, animation type)
-- [ ] 🌸 Sakura theme with falling petals
-- [ ] 🍁 Autumn theme with falling maple leaves
-- [ ] Night mode for every theme
-- [ ] Calm mode switch that turns off the animations
+- [x] Theme system: each theme is **one config file** (colors as CSS variables, cover image, animation type)
+- [x] 🌸 Sakura theme with falling petals
+- [x] 🍁 Autumn theme with falling maple leaves
+- [x] Night mode for every theme
+- [x] Calm mode switch that turns off the animations
 
 ### Fonts and Paper
-- [ ] Handwriting fonts (Caveat, Dancing Script, Homemade Apple, Indie Flower), loaded only when picked
-- [ ] Font picker with live preview
-- [ ] Ink colors and paper styles (lined, plain, dotted)
+- [x] Handwriting fonts (Caveat, Dancing Script, Homemade Apple, Indie Flower), loaded only when picked
+- [x] Font picker with live preview
+- [x] Ink colors and paper styles (lined, plain, dotted)
 
 ### Writing
-- [ ] Text editor using **TipTap**
-- [ ] ⚠️ **Important:** save each page as a **Yjs document** from day one, even though there's no sharing yet. Live collaboration and offline mode plug straight into Yjs later, so you won't have to rewrite the editor.
-- [ ] Autosave (no Save button)
+- [x] Text editor using **TipTap**
+- [x] ⚠️ **Important:** save each page as a **Yjs document** from day one, even though there's no sharing yet. Live collaboration and offline mode plug straight into Yjs later, so you won't have to rewrite the editor.
+- [x] Autosave (no Save button)
 
 ### Accounts and Data
-- [ ] Sign up and log in
-- [ ] Database tables: `users`, `books`, `pages`
-- [ ] Create more than one book, and add pages to a book
+- [x] Sign up and log in
+- [x] Database tables: `users`, `books`, `pages`
+- [x] Create more than one book, and add pages to a book
 
 ### Quotes
-- [ ] Simple quote reminder inside the app (push notifications come later)
+- [x] Simple quote reminder inside the app (push notifications come later)
 
 **Done when:** you can sign up, create a book, pick a theme and font, write, flip pages, refresh, and everything is still there. **Deploy it.**
 
@@ -91,7 +91,7 @@ The basic diary that looks and feels real.
 
 ## Milestone 3: Sharing and Writing Together 👫 (Weeks 6–9)
 
-The most important milestone, because this is what makes Nikki special.
+The most important milestone, because this is what makes Omoide special.
 
 ### Sharing
 - [ ] `shares` table that stores who has access, to what (a page or a book) and which access (read only or read + write)
@@ -118,7 +118,7 @@ The most important milestone, because this is what makes Nikki special.
 
 **Done when:** two people edit the same page live, read only really is read only, and removing access works instantly. **Deploy it.**
 
-> ✅ **Resume checkpoint:** at this point, Nikki is good enough to put on your resume.
+> ✅ **Resume checkpoint:** at this point, Omoide is good enough to put on your resume.
 
 ---
 

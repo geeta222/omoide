@@ -11,9 +11,7 @@ router = APIRouter(prefix="/quotes", tags=["quotes"])
 
 
 @router.get("/random", response_model=QuoteOut)
-def random_quote(
-    mood: str | None = None, _user: User = Depends(current_user), db: Session = Depends(get_db)
-) -> Quote:
+def random_quote(mood: str | None = None, _user: User = Depends(current_user), db: Session = Depends(get_db)) -> Quote:
     query = select(Quote).order_by(func.random()).limit(1)
     if mood:
         query = query.where(Quote.mood == mood)

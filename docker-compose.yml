@@ -1,0 +1,52 @@
+# One command runs everything:  docker compose up --build
+# Then open http://localhost:8080
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: omoide
+      POSTGRES_PASSWORD: omoide
+      POSTGRES_DB: omoide
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U omoide -d omoide"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Not used by Milestone 1 yet: live-collab pub/sub (M3) and the ARQ job queue (M6).
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
+
+  backend:
+    build: ./backend
+    environment:
+      OMOIDE_DATABASE_URL: postgresql+psycopg://omoide:omoide@db:5432/omoide
+      OMOIDE_JWT_SECRET: ${OMOIDE_JWT_SECRET:-dev-only-change-me-please-0123456789abcdef}
+      OMOIDE_CORS_ORIGINS: http://localhost:8080
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+  frontend:
+    build: ./frontend
+    depends_on:
+      - backend
+    ports:
+      - "8080:80"
+
+volumes:
+  pgdata:
