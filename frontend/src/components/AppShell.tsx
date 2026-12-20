@@ -17,7 +17,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="relative z-10 min-h-dvh">
-      <header className="mx-auto flex max-w-[1400px] items-center justify-between px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2">
+      <header className="app-header mx-auto flex max-w-[1400px] items-center justify-between px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2">
         <Link to="/" className="flex items-baseline gap-2" aria-label="Omoide home">
           <span className="font-hand text-3xl text-accent">omoide</span>
           <span className="text-xs tracking-[0.3em] text-muted">思い出</span>

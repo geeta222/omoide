@@ -20,12 +20,30 @@ import { useCalm } from '../useCalm'
 /**
  * closed  -> the cover, in the middle of the screen
  * opening -> the cover swings open
- * open    -> the pages zoom up to fill the whole window
+ * open    -> the pages zoom up to a book-sized spread in the middle of the window
  * closing -> the pages zoom back down, then the cover swings shut
  */
 type Phase = 'closed' | 'opening' | 'open' | 'closing' | 'shutting'
 
 const COVER_WIDTH = 'min(86vw, 460px, max(240px, calc((100dvh - 300px) * 0.75)))'
+
+/** Page width ÷ height, like a real notebook page. */
+const PAGE_RATIO = 0.82
+/** The most of the free space the open book may take, so the theme shows around it. */
+const BOOK_FILL = 0.94
+const MAX_PAGE_HEIGHT = 980
+
+/** The open book's size: real page proportions, centred, with room around it. */
+function bookBox(stage: { w: number; h: number }) {
+  const maxW = stage.w * BOOK_FILL
+  const maxH = Math.min(stage.h * BOOK_FILL, MAX_PAGE_HEIGHT)
+  const spread = Math.min(maxW, maxH * PAGE_RATIO * 2)
+  if (spread >= TWO_PAGE_MIN_WIDTH) {
+    return { w: Math.floor(spread), h: Math.floor(spread / 2 / PAGE_RATIO), twoPages: true }
+  }
+  const page = Math.min(maxW, maxH * PAGE_RATIO) // narrow or short window: one page at a time
+  return { w: Math.floor(page), h: Math.floor(page / PAGE_RATIO), twoPages: false }
+}
 
 /** The size of an element, updated (after a short pause) when the window changes. */
 function useBoxSize(active: boolean) {
@@ -74,7 +92,18 @@ export function BookRoute() {
   const theme = getTheme(book.data?.theme)
   const list = pages.data ?? []
   const pageIds = list.map((p) => p.id)
-  const twoPages = !!stage && stage.w >= TWO_PAGE_MIN_WIDTH
+  const box = stage ? bookBox(stage) : null
+  const twoPages = !!box?.twoPages
+
+  // While the book is open, the app's own top bar hides so only the theme shows around it.
+  const reading = phase === 'open' || phase === 'closing'
+  useEffect(() => {
+    if (!reading) return
+    document.body.dataset.reading = 'true'
+    return () => {
+      delete document.body.dataset.reading
+    }
+  }, [reading])
 
   // This book's unlock token rides along on page requests while it's open.
   useEffect(() => {
@@ -274,17 +303,17 @@ export function BookRoute() {
     )
   }
 
-  // ---------- open: the pages fill the window ----------
+  // ---------- open: the pages, centred with the theme around them ----------
   const atStart = spreadStart === 0
   const atEnd = spreadStart + visible.length >= list.length
   const pageLabel =
     visible.length === 2
       ? `Pages ${spreadStart + 1} and ${spreadStart + 2} of ${list.length}`
       : `Page ${Math.min(spreadStart + 1, list.length)} of ${list.length}`
-  const ready = pageIds.length > 0 && pageIds.length % 2 === 0 && !!stage && stage.h > 100
+  const ready = pageIds.length > 0 && pageIds.length % 2 === 0 && !!box && box.h > 100
 
   return (
-    <div className="fixed inset-0 z-20 flex flex-col bg-bg pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+    <div className="fixed inset-0 z-20 flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
       <header className="bars-in relative z-30 flex flex-wrap items-center justify-between gap-2 px-3 py-2">
         <div className="flex min-w-0 items-center gap-2">
           <button className="btn btn-ghost" onClick={close}>
@@ -301,22 +330,24 @@ export function BookRoute() {
 
       <div
         ref={stageRef}
-        className={`relative min-h-0 flex-1 px-2 ${phase === 'closing' ? 'book-zoom-out' : 'book-zoom-in'}`}
+        className={`relative flex min-h-0 flex-1 items-center justify-center px-2 ${phase === 'closing' ? 'book-zoom-out' : 'book-zoom-in'}`}
       >
-        {ready ? (
-          <FlipBook
-            // remount when pages are added/removed, calm mode flips, or the window resizes
-            key={`${pageIds.join(',')}|${calm}|${stage.w}x${stage.h}`}
-            ref={flipRef}
-            bookId={bookId}
-            pageIds={pageIds}
-            startPage={Math.min(current, pageIds.length - 1)}
-            calm={calm}
-            width={stage.w - 16}
-            height={stage.h}
-            onFlip={setCurrent}
-            onOrientation={() => {}}
-          />
+        {ready && box ? (
+          <div className="book-frame" style={{ width: box.w, height: box.h }}>
+            <FlipBook
+              // remount when pages are added/removed, calm mode flips, or the window resizes
+              key={`${pageIds.join(',')}|${calm}|${box.w}x${box.h}`}
+              ref={flipRef}
+              bookId={bookId}
+              pageIds={pageIds}
+              startPage={Math.min(current, pageIds.length - 1)}
+              calm={calm}
+              width={box.w}
+              height={box.h}
+              onFlip={setCurrent}
+              onOrientation={() => {}}
+            />
+          </div>
         ) : (
           <p className="p-10 text-center text-muted">Getting the pages ready…</p>
         )}
