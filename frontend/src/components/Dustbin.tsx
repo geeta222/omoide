@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { crumpleIntoBin } from './crumpleFx'
 
 interface Props {
   /** The pages on screen right now, which are the ones you can throw away. */
@@ -38,11 +39,17 @@ export function Dustbin({ pages, calm, onThrow }: Props) {
     setError(null)
     setBusy(true)
     const paper = document.querySelector<HTMLElement>(`[data-page-id="${pageId}"] .paper`)
-    setLid('open')
     try {
-      if (paper && binRef.current && !calm) await flyIntoBin(paper, binRef.current)
-      else await wait(250)
-      setLid('bump')
+      if (paper && binRef.current && !calm) {
+        await crumpleIntoBin(paper, binRef.current, {
+          onToss: () => setLid('open'),
+          onLand: () => setLid('bump'),
+        })
+      } else {
+        setLid('open')
+        await wait(250)
+        setLid('bump')
+      }
       await onThrow(pageId)
       await wait(350)
     } catch (err) {
@@ -102,52 +109,4 @@ export function Dustbin({ pages, calm, onThrow }: Props) {
       )}
     </div>
   )
-}
-
-/** Copy the page, hide the real one, and animate the copy crumpling into the bin. */
-async function flyIntoBin(paper: HTMLElement, bin: HTMLElement) {
-  const from = paper.getBoundingClientRect()
-  const to = bin.getBoundingClientRect()
-
-  const ghost = paper.cloneNode(true) as HTMLElement
-  ghost.querySelectorAll('[contenteditable]').forEach((el) => el.removeAttribute('contenteditable'))
-  ghost.classList.add('paper-ghost')
-  ghost.setAttribute('aria-hidden', 'true')
-  Object.assign(ghost.style, {
-    position: 'fixed',
-    left: `${from.left}px`,
-    top: `${from.top}px`,
-    width: `${from.width}px`,
-    height: `${from.height}px`,
-    margin: '0',
-    zIndex: '60',
-    pointerEvents: 'none',
-  })
-  const creases = document.createElement('div')
-  creases.className = 'paper-creases'
-  ghost.appendChild(creases)
-  document.body.appendChild(ghost)
-  paper.style.visibility = 'hidden'
-
-  // Aim for the bin's mouth, a little below its rim.
-  const dx = to.left + to.width / 2 - (from.left + from.width / 2)
-  const dy = to.top + to.height * 0.45 - (from.top + from.height / 2)
-  const arc = Math.min(dy * 0.4, 0) - Math.max(120, from.height * 0.25)
-
-  const flight = ghost.animate(
-    [
-      { transform: 'translate(0, 0) rotate(0deg) scale(1)', borderRadius: '4px' },
-      { offset: 0.14, transform: 'translate(0, -18px) rotate(-4deg) scale(0.94)', borderRadius: '10px' },
-      { offset: 0.36, transform: `translate(${dx * 0.08}px, -30px) rotate(-16deg) scale(0.3)`, borderRadius: '38%' },
-      { offset: 0.68, transform: `translate(${dx * 0.62}px, ${arc}px) rotate(210deg) scale(0.13)`, borderRadius: '50%' },
-      { transform: `translate(${dx}px, ${dy}px) rotate(390deg) scale(0.045)`, borderRadius: '50%' },
-    ],
-    { duration: 1150, easing: 'cubic-bezier(0.45, 0.05, 0.4, 1)', fill: 'forwards' },
-  )
-  creases.animate([{ opacity: 0 }, { opacity: 1, offset: 0.36 }, { opacity: 1 }], { duration: 1150, fill: 'forwards' })
-  try {
-    await flight.finished
-  } finally {
-    ghost.remove()
-  }
 }

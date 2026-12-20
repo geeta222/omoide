@@ -355,42 +355,90 @@ body {
   color: var(--c-accent);
 }
 .bin-open .bin-lid {
-  transform: rotate(-38deg) translate(-2px, -3px);
+  transform: rotate(-58deg) translate(-3px, -4px);
 }
 @keyframes bin-bump {
   0%,
   100% {
     transform: none;
   }
-  30% {
-    transform: translateY(2px) scaleY(0.94);
+  18% {
+    transform: translateY(3px) scale(1.12, 0.84);
   }
-  60% {
-    transform: rotate(-5deg);
+  38% {
+    transform: translateY(-4px) scale(0.94, 1.08) rotate(-7deg);
   }
-  80% {
-    transform: rotate(3deg);
+  58% {
+    transform: rotate(5deg);
+  }
+  78% {
+    transform: rotate(-2deg);
   }
 }
 .bin-bump svg {
-  animation: bin-bump 0.4s ease;
+  transform-origin: 50% 100%;
+  animation: bin-bump 0.55s ease;
 }
 
-/* the page copy that crumples and flies into the bin */
-.paper-ghost {
-  overflow: hidden;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+/* the page copy that crumples and flies into the bin (see components/crumpleFx.ts) */
+.crumple-flyer {
+  position: fixed;
+  width: 0;
+  height: 0;
+  z-index: 60;
+  pointer-events: none;
+}
+.crumple-lifter {
+  position: absolute;
+  inset: 0;
+  filter: drop-shadow(0 14px 14px rgba(0, 0, 0, 0.28));
+}
+.crumple-spinner {
+  position: absolute;
+  inset: 0;
   will-change: transform;
 }
-.paper-creases {
+.paper-ghost {
+  overflow: hidden;
+  transform-origin: 50% 50%;
+  will-change: transform, clip-path;
+}
+.paper-creases,
+.paper-ballshade {
   position: absolute;
   inset: 0;
   opacity: 0;
   pointer-events: none;
+}
+.paper-creases {
   background:
-    repeating-conic-gradient(from 12deg at 38% 42%, rgba(0, 0, 0, 0.1) 0 7deg, transparent 7deg 21deg),
-    repeating-conic-gradient(from 0deg at 66% 62%, rgba(255, 255, 255, 0.35) 0 5deg, transparent 5deg 17deg),
-    radial-gradient(circle at 50% 50%, transparent 30%, rgba(0, 0, 0, 0.18));
+    repeating-conic-gradient(from 12deg at 38% 42%, rgba(0, 0, 0, 0.13) 0 6deg, transparent 6deg 19deg),
+    repeating-conic-gradient(from 4deg at 66% 62%, rgba(255, 255, 255, 0.4) 0 4deg, transparent 4deg 15deg),
+    repeating-conic-gradient(from 30deg at 22% 74%, rgba(0, 0, 0, 0.08) 0 5deg, transparent 5deg 23deg),
+    repeating-linear-gradient(57deg, transparent 0 22px, rgba(0, 0, 0, 0.07) 22px 24px, transparent 24px 47px),
+    repeating-linear-gradient(-34deg, transparent 0 31px, rgba(255, 255, 255, 0.3) 31px 33px, transparent 33px 58px);
+}
+/* light from the top left, shadow underneath: makes the crumpled ball look round */
+.paper-ballshade {
+  background:
+    radial-gradient(ellipse at 34% 28%, rgba(255, 255, 255, 0.5), transparent 42%),
+    radial-gradient(ellipse at 50% 50%, transparent 38%, rgba(0, 0, 0, 0.38) 74%);
+}
+.crumple-fx {
+  position: fixed;
+  inset: 0;
+  z-index: 61;
+  pointer-events: none;
+  overflow: hidden;
+}
+.crumple-bit {
+  position: absolute;
+  will-change: transform, opacity;
+}
+.crumple-spark {
+  position: absolute;
+  font-size: 12px;
+  line-height: 1;
 }
 
 /* ---------- motion ---------- */
