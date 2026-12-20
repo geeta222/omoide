@@ -7,6 +7,7 @@ from ..models import Book, User, UserSettings
 from ..schemas import LoginIn, MeOut, SettingsOut, SettingsPatch, SignupIn, TokenOut
 from ..security import create_access_token, current_user, hash_password, verify_password
 from .books import first_spread
+from .keys import save_keys
 
 router = APIRouter(tags=["auth"])
 
@@ -19,6 +20,8 @@ def signup(body: SignupIn, db: Session = Depends(get_db)) -> TokenOut:
 
     user = User(email=email, password_hash=hash_password(body.password), display_name=body.display_name)
     user.settings = UserSettings()
+    if body.keys:
+        save_keys(user, body.keys)  # Milestone 4: made in the browser, unreadable here
     # Everyone starts with one diary, so the first screen isn't empty.
     book = Book(title="My Diary", theme="sakura")
     first_spread(book)
@@ -37,8 +40,10 @@ def login(body: LoginIn, db: Session = Depends(get_db)) -> TokenOut:
 
 
 @router.get("/me", response_model=MeOut)
-def me(user: User = Depends(current_user)) -> User:
-    return user
+def me(user: User = Depends(current_user)) -> MeOut:
+    out = MeOut.model_validate(user)
+    out.has_keys = bool(user.public_key)
+    return out
 
 
 @router.patch("/me/settings", response_model=SettingsOut)

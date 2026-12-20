@@ -1,8 +1,13 @@
-"""Database tables for Milestone 1.
+"""Database tables.
 
-These mirror ``schema.sql`` (users ≈ auth.users + profiles). Columns needed only by
-later milestones (owner_key, page_key, ...) are already here so we don't need to
-reshape tables later. Tables for sharing, stickers and push come in their milestones.
+These mirror ``schema.sql`` (users ≈ auth.users + profiles).
+
+Milestone 3 adds sharing (``shares``, ``invites``) and the live edit log (``page_updates``).
+Milestone 4 adds the key columns (all opaque to the server), device links and passkeys.
+
+Everything that holds diary content (``snapshot``, ``page_updates.data``) or a key
+(``owner_key``, ``page_key``, ``shared_key``, ``key_backup``) is bytes or text that the
+browser made and only the browser can read. The server stores it and passes it on.
 """
 
 import uuid
@@ -20,6 +25,7 @@ from sqlalchemy import (
     Text,
     Time,
     TypeDecorator,
+    UniqueConstraint,
     Uuid,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -55,7 +61,11 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(320), unique=True, index=True)
     password_hash: Mapped[str] = mapped_column(String(100))
     display_name: Mapped[str | None] = mapped_column(String(80))
-    public_key: Mapped[str | None] = mapped_column(Text)  # Milestone 4
+    # Milestone 4: the user's RSA-OAEP public key (SPKI, base64). Friends lock keys with it.
+    public_key: Mapped[str | None] = mapped_column(Text)
+    # SHA-256 of a value derived from the recovery key. Proves you hold the recovery key
+    # without letting the server derive the key that opens your private-key backup.
+    recovery_check: Mapped[str | None] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
     settings: Mapped["UserSettings"] = relationship(back_populates="user", cascade="all, delete-orphan", uselist=False)
@@ -70,7 +80,8 @@ class UserSettings(Base):
     reminder_time: Mapped[time | None] = mapped_column(Time)  # null = quote reminders off
     night_mode: Mapped[bool] = mapped_column(Boolean, default=False)
     calm_mode: Mapped[bool] = mapped_column(Boolean, default=False)
-    key_backup: Mapped[str | None] = mapped_column(Text)  # Milestone 4
+    # The private key, encrypted in the browser with a key derived from the recovery key.
+    key_backup: Mapped[str | None] = mapped_column(Text)
 
     user: Mapped[User] = relationship(back_populates="settings")
 
@@ -82,7 +93,12 @@ class Book(Base):
     owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     title: Mapped[str] = mapped_column(String(120), default="My Diary")
     theme: Mapped[str] = mapped_column(String(32), default="sakura")
-    owner_key: Mapped[str | None] = mapped_column(Text)  # Milestone 4
+    # The book key, locked with the owner's public key. Null until the owner's browser makes one.
+    owner_key: Mapped[str | None] = mapped_column(Text)
+    # Goes up each time the book key changes (0 = no key yet).
+    key_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # Set when a whole-book share is removed: the owner's browser should change the keys.
+    needs_rekey: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     # bcrypt hash of the diary's lock code; null = no lock.
     lock_hash: Mapped[str | None] = mapped_column(String(100))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
@@ -91,6 +107,7 @@ class Book(Base):
     pages: Mapped[list["Page"]] = relationship(
         back_populates="book", cascade="all, delete-orphan", order_by="Page.position"
     )
+    shares: Mapped[list["Share"]] = relationship(back_populates="book", cascade="all, delete-orphan")
 
 
 class Page(Base):
@@ -104,14 +121,102 @@ class Page(Base):
     font: Mapped[str] = mapped_column(String(32), default="caveat")
     ink_color: Mapped[str] = mapped_column(String(32), default="black")
     paper_style: Mapped[str] = mapped_column(String(16), default="lined")
-    page_key: Mapped[str | None] = mapped_column(Text)  # Milestone 4
-    # The whole page as one Yjs update. The server never decodes it.
+    # The page key, locked with the book key. Null until the page is first encrypted.
+    page_key: Mapped[str | None] = mapped_column(Text)
+    # Which page key encrypts this page's data (0 = not encrypted yet, from before Milestone 4).
+    key_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    needs_rekey: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    # The whole page as one Yjs update (encrypted from Milestone 4). The server never decodes it.
     snapshot: Mapped[bytes | None] = mapped_column(LargeBinary)
     snapshot_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    # The snapshot already contains every update up to and including this number.
+    snapshot_seq: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # Number of the newest live update. Each page counts its own updates 1, 2, 3, ...
+    last_seq: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
     book: Mapped[Book] = relationship(back_populates="pages")
+
+
+class PageUpdate(Base):
+    """One live edit (a Yjs update, encrypted from Milestone 4), waiting to be folded into a snapshot."""
+
+    __tablename__ = "page_updates"
+
+    page_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("pages.id", ondelete="CASCADE"), primary_key=True)
+    seq: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    author_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class Share(Base):
+    """A friend's access to a whole book (page_id null) or to one page of it."""
+
+    __tablename__ = "shares"
+    __table_args__ = (
+        # One row per friend per book and per page. (page_id null = the whole book; the
+        # "only one whole-book share" rule is checked in code because NULLs never clash.)
+        UniqueConstraint("book_id", "page_id", "user_id", name="uq_share_scope_user"),
+        Index("ix_shares_user", "user_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    book_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("books.id", ondelete="CASCADE"), index=True)
+    page_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("pages.id", ondelete="CASCADE"))
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    access: Mapped[str] = mapped_column(String(8), default="read")  # 'read' or 'write'
+    # The book key (or page key), locked with this friend's public key.
+    shared_key: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+    book: Mapped[Book] = relationship(back_populates="shares")
+    user: Mapped[User] = relationship()
+
+
+class Invite(Base):
+    """A link that turns into a Share when a friend opens it. Expires, and works once."""
+
+    __tablename__ = "invites"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    token: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    book_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("books.id", ondelete="CASCADE"), index=True)
+    page_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("pages.id", ondelete="CASCADE"))
+    access: Mapped[str] = mapped_column(String(8), default="read")
+    # The book or page key, encrypted with a secret that lives only in the link's #fragment.
+    wrapped_key: Mapped[str | None] = mapped_column(Text)
+    key_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    created_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    used_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    used_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class DeviceLink(Base):
+    """Moves your private key to a new device. The server only ever holds ciphertext."""
+
+    __tablename__ = "device_links"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    payload: Mapped[str | None] = mapped_column(Text)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime)
+
+
+class Passkey(Base):
+    """A fingerprint / face / security key that can open a locked diary (WebAuthn)."""
+
+    __tablename__ = "passkeys"
+
+    id: Mapped[str] = mapped_column(String(255), primary_key=True)  # credential id, base64url
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    public_key: Mapped[bytes] = mapped_column(LargeBinary)
+    sign_count: Mapped[int] = mapped_column(Integer, default=0)
+    name: Mapped[str] = mapped_column(String(60), default="Passkey")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
 class Quote(Base):

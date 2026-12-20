@@ -49,6 +49,16 @@ def add_missing_columns(engine) -> None:
                 continue
             existing = {c["name"] for c in insp.get_columns(table.name)}
             for col in table.columns:
-                if col.name not in existing and col.nullable:
-                    col_type = col.type.compile(dialect=engine.dialect)
+                if col.name in existing:
+                    continue
+                col_type = col.type.compile(dialect=engine.dialect)
+                if col.nullable:
                     conn.exec_driver_sql(f'ALTER TABLE "{table.name}" ADD COLUMN "{col.name}" {col_type}')
+                elif col.server_default is not None:
+                    # NOT NULL needs a default so existing rows get a value.
+                    default = col.server_default.arg
+                    if col_type.upper() == "BOOLEAN" and engine.dialect.name == "postgresql":
+                        default = "false" if str(default) in ("0", "false") else "true"
+                    conn.exec_driver_sql(
+                        f'ALTER TABLE "{table.name}" ADD COLUMN "{col.name}" {col_type} NOT NULL DEFAULT {default}'
+                    )

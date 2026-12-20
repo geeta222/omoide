@@ -21,7 +21,12 @@ export interface Me {
   email: string
   display_name: string | null
   settings: Settings
+  /** The account has an encryption key pair (Milestone 4). */
+  has_keys: boolean
 }
+
+export type Role = 'owner' | 'write' | 'read'
+export type Access = 'read' | 'write'
 
 export interface Book {
   id: string
@@ -30,6 +35,15 @@ export interface Book {
   created_at: string
   page_count: number
   locked: boolean
+  /** Your role on the whole book; null when only some pages are shared with you. */
+  role: Role | null
+  owner_name: string | null
+  /** (Owner) someone else can see this book or a page of it. */
+  shared: boolean
+  key_version: number
+  /** The book key, locked for you. */
+  my_key: string | null
+  needs_rekey: boolean
 }
 
 export interface Page {
@@ -43,6 +57,59 @@ export interface Page {
   created_at: string
   updated_at: string
   snapshot_at: string | null
+  snapshot_seq: number
+  last_seq: number
+  role: Role
+  key_version: number
+  /** The page key, locked with the book key. */
+  page_key: string | null
+  /** (Page shares) the page key, locked for you. */
+  my_key: string | null
+  needs_rekey: boolean
+}
+
+export interface Person {
+  id: string
+  display_name: string | null
+  email: string
+  public_key: string | null
+}
+
+export interface Share {
+  id: string
+  book_id: string
+  page_id: string | null
+  page_number: number | null
+  access: Access
+  /** The friend holds their copy of the key. */
+  has_key: boolean
+  created_at: string
+  user: Person
+}
+
+export interface Invite {
+  id: string
+  token: string
+  book_id: string
+  page_id: string | null
+  page_number: number | null
+  access: Access
+  expires_at: string
+  created_at: string
+}
+
+export interface InvitePreview {
+  status: 'ok' | 'expired' | 'used' | 'own'
+  book_id: string
+  page_id: string | null
+  page_number: number | null
+  book_title: string
+  theme: ThemeId
+  owner_name: string | null
+  access: Access
+  expires_at: string
+  wrapped_key: string | null
+  key_version: number
 }
 
 export interface Quote {

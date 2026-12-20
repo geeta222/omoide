@@ -15,10 +15,48 @@ class ORM(BaseModel):
 
 
 # ---------- auth ----------
+class KeysIn(BaseModel):
+    """Made in the browser (Milestone 4). The server can't read any of it."""
+
+    public_key: str = Field(min_length=100, max_length=2000)  # RSA-OAEP SPKI, base64
+    key_backup: str = Field(min_length=100, max_length=8000)  # private key locked with the recovery key
+    recovery_proof: str = Field(pattern=r"^[0-9a-f]{64}$")  # derived from the recovery key, hex
+
+
 class SignupIn(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
     display_name: str | None = Field(default=None, max_length=80)
+    keys: KeysIn | None = None
+
+
+class RecoverIn(BaseModel):
+    """Forgot your password: the recovery key proves it's you."""
+
+    email: EmailStr
+    recovery_proof: str = Field(pattern=r"^[0-9a-f]{64}$")
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+class KeysOut(BaseModel):
+    public_key: str | None
+    key_backup: str | None
+
+
+class NewRecoveryIn(BaseModel):
+    key_backup: str = Field(min_length=100, max_length=8000)
+    recovery_proof: str = Field(pattern=r"^[0-9a-f]{64}$")
+    password: str = Field(max_length=128)
+
+
+class DeviceLinkOut(BaseModel):
+    id: uuid.UUID
+    expires_at: datetime
+    payload: str | None = None
+
+
+class DeviceLinkIn(BaseModel):
+    payload: str = Field(min_length=10, max_length=8000)
 
 
 class LoginIn(BaseModel):
@@ -51,6 +89,7 @@ class MeOut(ORM):
     email: str
     display_name: str | None
     settings: SettingsOut
+    has_keys: bool = False
 
 
 # ---------- books ----------
@@ -58,11 +97,16 @@ class BookIn(BaseModel):
     title: str = Field(default="My Diary", min_length=1, max_length=120)
     theme: ThemeId = "sakura"
     code: str | None = Field(default=None, min_length=4, max_length=12)
+    owner_key: str | None = Field(default=None, max_length=2000)  # Milestone 4: the new book key, locked
 
 
 class BookPatch(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=120)
     theme: ThemeId | None = None
+
+
+Access = Literal["read", "write"]
+Role = Literal["owner", "write", "read"]
 
 
 class BookOut(ORM):
@@ -71,7 +115,17 @@ class BookOut(ORM):
     theme: str
     created_at: datetime
     page_count: int = 0
+    # The lock code applies to you (only owners are asked for it).
     locked: bool = False
+    # Your role on the whole book. Null when only some pages are shared with you.
+    role: Role | None = "owner"
+    owner_name: str | None = None
+    # Owner: someone else can see this book or a page of it.
+    shared: bool = False
+    # Milestone 4: the book key, locked for you (owner_key or your share's shared_key).
+    key_version: int = 0
+    my_key: str | None = None
+    needs_rekey: bool = False
 
 
 class LockIn(BaseModel):
@@ -104,6 +158,11 @@ class PagePatch(PageIn):
     pass
 
 
+class AddPagesIn(PageIn):
+    # Milestone 4: one new page key per page (locked with the book key), so pages start encrypted.
+    page_keys: list[str] | None = Field(default=None, max_length=2)
+
+
 class PageOut(ORM):
     id: uuid.UUID
     book_id: uuid.UUID
@@ -115,6 +174,105 @@ class PageOut(ORM):
     created_at: datetime
     updated_at: datetime
     snapshot_at: datetime | None
+    snapshot_seq: int = 0
+    last_seq: int = 0
+    role: Role = "owner"
+    # Milestone 4: page key locked with the book key, and (page shares) locked for you.
+    key_version: int = 0
+    page_key: str | None = None
+    my_key: str | None = None
+    needs_rekey: bool = False
+
+
+class PageRekeyIn(BaseModel):
+    """A new page key: the page re-encrypted from scratch by the owner's browser."""
+
+    key_version: int = Field(ge=1)
+    page_key: str = Field(max_length=2000)
+    snapshot: str = Field(max_length=8_000_000)  # base64 of the sealed snapshot
+    covers_seq: int = Field(ge=0)
+    # Page shares of this page: the new page key locked for each friend.
+    shares: dict[uuid.UUID, str | None] = Field(default_factory=dict)
+
+
+class BookRekeyIn(BaseModel):
+    """A new book key (and new page keys for every page) after a friend lost access."""
+
+    key_version: int = Field(ge=1)
+    owner_key: str = Field(max_length=2000)
+    shares: dict[uuid.UUID, str | None] = Field(default_factory=dict)  # whole-book shares (None: friend has no keys yet)
+    pages: dict[uuid.UUID, PageRekeyIn] = Field(default_factory=dict)
+
+
+class BookKeyIn(BaseModel):
+    """The owner's browser made the first book key."""
+
+    owner_key: str = Field(max_length=2000)
+
+
+# ---------- sharing ----------
+class PersonOut(ORM):
+    id: uuid.UUID
+    display_name: str | None
+    email: str
+    public_key: str | None
+
+
+class ShareOut(ORM):
+    id: uuid.UUID
+    book_id: uuid.UUID
+    page_id: uuid.UUID | None
+    page_number: int | None = None
+    access: Access
+    has_key: bool = False
+    created_at: datetime
+    user: PersonOut
+
+
+class SharePatch(BaseModel):
+    access: Access
+
+
+class InviteIn(BaseModel):
+    access: Access = "read"
+    page_id: uuid.UUID | None = None  # null = the whole book
+    expires_hours: int = Field(default=72, ge=1, le=24 * 14)
+    wrapped_key: str | None = Field(default=None, max_length=2000)
+    key_version: int = 0
+
+
+class InviteOut(ORM):
+    id: uuid.UUID
+    token: str
+    book_id: uuid.UUID
+    page_id: uuid.UUID | None
+    page_number: int | None = None
+    access: Access
+    expires_at: datetime
+    created_at: datetime
+
+
+class InvitePreview(BaseModel):
+    status: Literal["ok", "expired", "used", "own"]
+    book_id: uuid.UUID
+    page_id: uuid.UUID | None
+    page_number: int | None
+    book_title: str
+    theme: str
+    owner_name: str | None
+    access: Access
+    expires_at: datetime
+    wrapped_key: str | None = None
+    key_version: int = 0
+
+
+class AcceptIn(BaseModel):
+    shared_key: str | None = Field(default=None, max_length=2000)
+
+
+class AcceptOut(BaseModel):
+    book_id: uuid.UUID
+    page_id: uuid.UUID | None
 
 
 # ---------- quotes ----------

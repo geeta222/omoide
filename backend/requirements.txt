@@ -7,3 +7,5 @@ email-validator>=2.4
 pyjwt>=2.15
 bcrypt>=5.1
 psycopg[binary]>=3.3
+redis>=5.2
+webauthn>=2.5

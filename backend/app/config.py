@@ -22,9 +22,26 @@ class Settings(BaseSettings):
     # Largest Yjs snapshot we accept for one page.
     max_snapshot_bytes: int = 5 * 1024 * 1024
 
+    # Largest single live update (one Yjs update over the WebSocket).
+    max_update_bytes: int = 512 * 1024
+    # Largest awareness message (cursor + name).
+    max_awareness_bytes: int = 16 * 1024
+
+    # Redis for pub/sub between servers. Empty = one server, rooms in memory only.
+    redis_url: str = ""
+
+    # Passkeys (WebAuthn). rp_id must be the site's domain (no port); origins are full URLs.
+    webauthn_rp_id: str = "localhost"
+    webauthn_rp_name: str = "Omoide"
+    webauthn_origins: str = "http://localhost:5173,http://localhost:8080"
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def webauthn_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.webauthn_origins.split(",") if o.strip()]
 
 
 @lru_cache

@@ -1,17 +1,34 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useSyncExternalStore } from 'react'
+import { useCallback, useRef, useSyncExternalStore } from 'react'
 import { useAuth } from '../store/auth'
 import { useLocks } from '../store/locks'
 import { usePrefs } from '../store/prefs'
-import { api, type Book, type Me, type Page, type Quote, type Settings, type ThemeId } from './api'
+import {
+  api,
+  type Access,
+  type Book,
+  type Invite,
+  type InvitePreview,
+  type Me,
+  type Page,
+  type Quote,
+  type Settings,
+  type Share,
+  type ThemeId,
+} from './api'
 import { localToday, styleOf } from './dates'
-import { dropPageDoc, getPageDoc, subscribe } from './pageDocs'
+import { newBookKey, newPageKeys } from './keys'
+import { dropPageDoc, getPageDoc, presenceOn, subscribe, subscribeAll } from './pageDocs'
+import { keyForMe, makeInvite } from './sharing'
 
 export const keys = {
   me: ['me'] as const,
   books: ['books'] as const,
   book: (id: string) => ['books', id] as const,
   pages: (bookId: string) => ['books', bookId, 'pages'] as const,
+  shares: (bookId: string) => ['books', bookId, 'shares'] as const,
+  invites: (bookId: string) => ['books', bookId, 'invites'] as const,
+  invite: (token: string) => ['invite', token] as const,
 }
 
 // ---------- me + settings ----------
@@ -46,8 +63,9 @@ export function useBook(id: string) {
 export function useCreateBook() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (body: { title: string; theme: ThemeId; code?: string }) =>
-      api<Book>('/books', { method: 'POST', json: body }),
+    // New diaries start encrypted: the book key is made here and locked with your public key.
+    mutationFn: async (body: { title: string; theme: ThemeId; code?: string }) =>
+      api<Book>('/books', { method: 'POST', json: { ...body, owner_key: await newBookKey() } }),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.books }),
   })
 }
@@ -130,8 +148,14 @@ export function useAddPage(bookId: string) {
   const qc = useQueryClient()
   return useMutation({
     // count 2 = a whole spread (left + right page); 1 only to even out an odd book.
-    mutationFn: ({ count = 2, ...body }: { count?: 1 | 2 } & Partial<Pick<Page, 'font' | 'ink_color' | 'paper_style' | 'entry_date'>>) =>
-      api<Page[]>(`/books/${bookId}/pages?count=${count}`, { method: 'POST', json: body, bookId }),
+    mutationFn: async ({
+      count = 2,
+      ...body
+    }: { count?: 1 | 2 } & Partial<Pick<Page, 'font' | 'ink_color' | 'paper_style' | 'entry_date'>>) => {
+      // New pages are born encrypted (one fresh page key each, locked with the book key).
+      const page_keys = await newPageKeys(qc.getQueryData<Book>(keys.book(bookId)), count)
+      return api<Page[]>(`/books/${bookId}/pages?count=${count}`, { method: 'POST', json: { ...body, page_keys }, bookId })
+    },
     onSuccess: (pages) => {
       qc.setQueryData<Page[]>(keys.pages(bookId), (old) => [...(old ?? []), ...pages])
       void qc.invalidateQueries({ queryKey: keys.books, exact: true })
@@ -178,15 +202,17 @@ export function useThrowAwayPage(bookId: string) {
       await api<void>(`/pages/${pageId}`, { method: 'DELETE', bookId })
       const remaining = (qc.getQueryData<Page[]>(keys.pages(bookId)) ?? []).filter((p) => p.id !== pageId)
       if (remaining.length > 0 && remaining.length % 2 === 0) return remaining
-      const added = await api<Page[]>(`/books/${bookId}/pages?count=${remaining.length === 0 ? 2 : 1}`, {
+      const count = remaining.length === 0 ? 2 : 1
+      const page_keys = await newPageKeys(qc.getQueryData<Book>(keys.book(bookId)), count)
+      const added = await api<Page[]>(`/books/${bookId}/pages?count=${count}`, {
         method: 'POST',
-        json: { ...styleOf(remaining[remaining.length - 1]), entry_date: localToday() },
+        json: { ...styleOf(remaining[remaining.length - 1]), entry_date: localToday(), page_keys },
         bookId,
       })
       return [...remaining, ...added]
     },
     onSuccess: (pages, pageId) => {
-      dropPageDoc(pageId)
+      dropPageDoc(pageId, true)
       qc.setQueryData(keys.pages(bookId), pages)
       void qc.invalidateQueries({ queryKey: keys.books, exact: true })
     },
@@ -198,6 +224,84 @@ export function usePageDoc(pageId: string) {
   const sub = useCallback((fn: () => void) => subscribe(pageId, fn), [pageId])
   const get = useCallback(() => getPageDoc(pageId), [pageId])
   return useSyncExternalStore(sub, get)
+}
+
+/** Everyone else on these pages right now ("Rahul is here"). */
+export function usePresence(pageIds: string[]) {
+  const key = pageIds.join(',')
+  const last = useRef<{ key: string; value: ReturnType<typeof presenceOn> }>({ key: '', value: [] })
+  const get = useCallback(() => {
+    const value = presenceOn(key ? key.split(',') : [])
+    const sig = `${key}|${value.map((p) => p.id + p.name).join(',')}`
+    if (sig !== last.current.key) last.current = { key: sig, value }
+    return last.current.value
+  }, [key])
+  return useSyncExternalStore(subscribeAll, get)
+}
+
+// ---------- sharing ----------
+export function useShares(bookId: string, enabled = true) {
+  return useQuery({ queryKey: keys.shares(bookId), queryFn: () => api<Share[]>(`/books/${bookId}/shares`), enabled })
+}
+
+export function useInvites(bookId: string, enabled = true) {
+  return useQuery({ queryKey: keys.invites(bookId), queryFn: () => api<Invite[]>(`/books/${bookId}/invites`), enabled })
+}
+
+export function useCreateInvite(book: Book) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (v: { page: Page | null; access: Access; expires_hours: number }) =>
+      makeInvite(book, v.page, { access: v.access, expires_hours: v.expires_hours }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.invites(book.id) }),
+  })
+}
+
+export function useRevokeInvite(bookId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => api<void>(`/invites/${id}`, { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.invites(bookId) }),
+  })
+}
+
+export function useChangeAccess(bookId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, access }: { id: string; access: Access }) =>
+      api<Share>(`/shares/${id}`, { method: 'PATCH', json: { access } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.shares(bookId) }),
+  })
+}
+
+/** Remove a friend (owner) or leave a shared diary (friend). */
+export function useRemoveShare(bookId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => api<void>(`/shares/${id}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: keys.shares(bookId) })
+      void qc.invalidateQueries({ queryKey: keys.book(bookId) })
+      void qc.invalidateQueries({ queryKey: keys.pages(bookId) })
+      void qc.invalidateQueries({ queryKey: keys.books, exact: true })
+    },
+  })
+}
+
+export function useInvitePreview(token: string) {
+  return useQuery({ queryKey: keys.invite(token), queryFn: () => api<InvitePreview>(`/invites/${token}`), retry: false })
+}
+
+export function useAcceptInvite(token: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ preview, fragment }: { preview: InvitePreview; fragment: string }) =>
+      api<{ book_id: string; page_id: string | null }>(`/invites/${token}/accept`, {
+        method: 'POST',
+        json: { shared_key: await keyForMe(preview, fragment) },
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.books }),
+  })
 }
 
 // ---------- quotes ----------

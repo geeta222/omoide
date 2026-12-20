@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import type { Author } from '../lib/authorship'
 import type { FontId } from '../lib/api'
 
 interface BookUiState {
@@ -14,6 +15,14 @@ interface BookUiState {
   pending: { pageId: string | null; text: string; ready: boolean; from: string } | null
   /** A short message on one page's footer (e.g. "This page is full"). */
   notice: { pageId: string; text: string; at: number } | null
+  /** You may add pages to this book (owner, or whole-book write access). */
+  canAddPages: boolean
+  /** The pages you can see, in order (for "is this the last page?"). */
+  pageOrder: string[]
+  /** Who wrote on each page, when more than one person did. */
+  authors: Record<string, Author[]>
+  setBookAccess: (canAddPages: boolean, pageOrder: string[]) => void
+  setAuthors: (pageId: string, authors: Author[]) => void
   setCarry: (carry: BookUiState['carry']) => void
   setPending: (pending: BookUiState['pending']) => void
   /** Change the pending hand-off without losing keys typed meanwhile. */
@@ -31,6 +40,16 @@ export const useBookUi = create<BookUiState>()((set) => ({
   carry: null,
   pending: null,
   notice: null,
+  canAddPages: true,
+  pageOrder: [],
+  authors: {},
+  setBookAccess: (canAddPages, pageOrder) => set({ canAddPages, pageOrder }),
+  setAuthors: (pageId, authors) =>
+    set((s) => {
+      const before = s.authors[pageId] ?? []
+      const same = before.length === authors.length && before.every((a, i) => a.id === authors[i].id && a.name === authors[i].name)
+      return same ? {} : { authors: { ...s.authors, [pageId]: authors } }
+    }),
   setCarry: (carry) => set({ carry }),
   setPending: (pending) => set({ pending }),
   patchPending: (patch) => set((s) => (s.pending ? { pending: { ...s.pending, ...patch } } : {})),

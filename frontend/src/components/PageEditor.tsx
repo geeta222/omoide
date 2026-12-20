@@ -1,5 +1,6 @@
 import type { Editor } from '@tiptap/core'
 import Collaboration from '@tiptap/extension-collaboration'
+import CollaborationCaret from '@tiptap/extension-collaboration-caret'
 import Placeholder from '@tiptap/extension-placeholder'
 import type { Transaction } from '@tiptap/pm/state'
 import { ReplaceStep } from '@tiptap/pm/transform'
@@ -7,9 +8,11 @@ import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { ySyncPluginKey } from '@tiptap/y-tiptap'
 import { useEffect } from 'react'
+import type { Awareness } from 'y-protocols/awareness'
 import type * as Y from 'yjs'
+import { AuthorMark, Authorship, authorsIn } from '../lib/authorship'
 import { usePageDoc } from '../lib/hooks'
-import { retryLoad } from '../lib/pageDocs'
+import { getLocalUser, retryLoad } from '../lib/pageDocs'
 import { fillAtEnd, isOverflowing, SKIP_FIT, takeTrailingWord } from '../lib/pageFit'
 import { useBookUi } from '../store/bookUi'
 
@@ -26,19 +29,29 @@ export function PageEditor({ pageId, index }: { pageId: string; index: number })
   const entry = usePageDoc(pageId)
 
   if (entry.status === 'loading') {
-    return <p className="pt-2 font-ui text-sm text-muted italic">Opening page…</p>
+    return <p className="pt-2 font-ui text-sm text-muted italic">{entry.error ?? 'Opening page…'}</p>
   }
   if (entry.status === 'error') {
     return (
       <div className="space-y-2 pt-3 font-ui text-sm text-muted">
-        <p>This page couldn’t be opened. {entry.error}</p>
-        <button className="btn btn-ghost" onClick={() => retryLoad(pageId)}>
-          Try again
-        </button>
+        <p>{entry.closed ? entry.error : `This page couldn’t be opened. ${entry.error ?? ''}`}</p>
+        {!entry.closed && (
+          <button className="btn btn-ghost" onClick={() => retryLoad(pageId)}>
+            Try again
+          </button>
+        )}
       </div>
     )
   }
-  return <BoundEditor pageId={pageId} doc={entry.doc} placeholder={PROMPTS[index % PROMPTS.length]} />
+  return (
+    <BoundEditor
+      pageId={pageId}
+      doc={entry.doc}
+      awareness={entry.awareness}
+      readOnly={entry.role === 'read' || !!entry.closed}
+      placeholder={PROMPTS[index % PROMPTS.length]}
+    />
+  )
 }
 
 /**
@@ -65,8 +78,10 @@ function handleOverflow(editor: Editor, tr: Transaction, pageId: string) {
     return // couldn't undo cleanly: leave it, the page becomes scrollable instead
   }
 
-  const { setCarry, showNotice } = useBookUi.getState()
-  if (!atEnd) {
+  const { setCarry, showNotice, canAddPages, pageOrder } = useBookUi.getState()
+  const isLast = pageOrder[pageOrder.length - 1] === pageId
+  // Can't carry on: in the middle of the page, or on the last page you're allowed to write.
+  if (!atEnd || (isLast && !canAddPages)) {
     showNotice(pageId, 'This page is full')
     return
   }
@@ -93,14 +108,44 @@ function redirectTyping(pageId: string, text: string): boolean {
   return false
 }
 
-function BoundEditor({ pageId, doc, placeholder }: { pageId: string; doc: Y.Doc; placeholder: string }) {
+interface BoundProps {
+  pageId: string
+  doc: Y.Doc
+  awareness: Awareness
+  readOnly: boolean
+  placeholder: string
+}
+
+/** A friend's cursor: a thin line in their colour with their name above it. */
+function renderCaret(user: Record<string, string>) {
+  const caret = document.createElement('span')
+  caret.className = 'friend-caret'
+  caret.style.setProperty('--caret', user.color ?? '#999')
+  const label = document.createElement('span')
+  label.className = 'friend-caret-label'
+  label.textContent = user.name ?? 'A friend'
+  caret.append(label)
+  return caret
+}
+
+function BoundEditor({ pageId, doc, awareness, readOnly, placeholder }: BoundProps) {
   const editor = useEditor(
     {
+      editable: !readOnly,
       extensions: [
-        // Yjs keeps its own undo history (per user, which Milestone 3 needs), so TipTap's is off.
+        // Yjs keeps its own undo history, and it only tracks *your* changes: undo never
+        // removes a friend's writing. So TipTap's own history is off.
         StarterKit.configure({ undoRedo: false, codeBlock: false, code: false, horizontalRule: false, link: false }),
         Collaboration.configure({ document: doc, field: 'body' }),
-        Placeholder.configure({ placeholder }),
+        CollaborationCaret.configure({
+          provider: { awareness },
+          user: getLocalUser() ?? { name: 'Me', color: '#999' },
+          render: renderCaret,
+          selectionRender: (user) => ({ nodeName: 'span', class: 'friend-selection', style: `--caret: ${user.color}` }),
+        }),
+        AuthorMark,
+        Authorship.configure({ author: getLocalUser }),
+        Placeholder.configure({ placeholder: readOnly ? '' : placeholder }),
       ],
       editorProps: {
         attributes: { class: 'diary-text', 'aria-label': 'Diary page', spellcheck: 'true' },
@@ -111,6 +156,28 @@ function BoundEditor({ pageId, doc, placeholder }: { pageId: string; doc: Y.Doc;
     },
     [doc],
   )
+
+  // Read only can change while the page is open (the owner changed your access).
+  useEffect(() => {
+    if (editor && editor.isEditable === readOnly) editor.setEditable(!readOnly)
+  }, [editor, readOnly])
+
+  // Who wrote what: once a page has more than one author, everyone's writing is marked.
+  const setAuthors = useBookUi((s) => s.setAuthors)
+  useEffect(() => {
+    if (!editor) return
+    const paper = (editor.view.dom as HTMLElement).closest('.paper')
+    const check = () => {
+      const authors = authorsIn(editor.state.doc)
+      paper?.classList.toggle('show-authors', authors.length > 1)
+      setAuthors(pageId, authors.length > 1 ? authors : [])
+    }
+    check()
+    editor.on('update', check)
+    return () => {
+      editor.off('update', check)
+    }
+  }, [editor, pageId, setAuthors])
 
   // Writing that was already too tall (e.g. the window got smaller): let it scroll rather than hide it.
   useEffect(() => {
