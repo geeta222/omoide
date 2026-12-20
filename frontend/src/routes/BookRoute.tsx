@@ -153,16 +153,22 @@ export function BookRoute() {
   // The owner's browser quietly keeps the encryption up to date: first keys for older pages,
   // and new keys after a friend was removed (they knew the old ones).
   const [upkeepRun, setUpkeepRun] = useState(0)
-  const upkeepBusy = useRef(false)
+  const upkeep = useRef({ busy: false, again: false })
   const bookRow = book.data
   const pageRows = pages.data
   useEffect(() => {
     if (!bookRow || !pageRows || bookRow.role !== 'owner' || keyStatus !== 'ready' || !unlocked) return
-    if (upkeepBusy.current || !navigator.onLine) return
+    if (!navigator.onLine) return
     const needed =
       bookRow.key_version === 0 || bookRow.needs_rekey || pageRows.some((p) => p.key_version === 0 || p.needs_rekey)
     if (!needed && upkeepRun === 0) return
-    upkeepBusy.current = true
+    const state = upkeep.current
+    if (state.busy) {
+      state.again = true // e.g. the refreshed book arrived while a run was going: run once more after
+      return
+    }
+    state.busy = true
+    // Always work from the server's latest state, never from what the screen last cached.
     const reload = async () => {
       const [b, p] = await Promise.all([
         qc.fetchQuery<Book>({ queryKey: keys.book(bookId), staleTime: 0 }),
@@ -170,14 +176,19 @@ export function BookRoute() {
       ])
       return { book: b, pages: p }
     }
-    ownerUpkeep(bookRow, pageRows, reload)
-      .then(async (changed) => {
-        if (changed) await reload()
-      })
-      .catch((err) => console.warn('encryption upkeep will retry next time', err))
-      .finally(() => {
-        upkeepBusy.current = false
-      })
+    void (async () => {
+      try {
+        do {
+          state.again = false
+          const fresh = await reload()
+          if (await ownerUpkeep(fresh.book, fresh.pages, reload)) await reload()
+        } while (state.again)
+      } catch (err) {
+        console.warn('encryption upkeep will retry next time', err)
+      } finally {
+        state.busy = false
+      }
+    })()
     // Runs when the book opens, and again after a friend is removed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bookRow?.id, bookRow?.needs_rekey, bookRow?.key_version, keyStatus, unlocked, upkeepRun, !!pageRows])

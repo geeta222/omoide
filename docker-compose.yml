@@ -17,7 +17,7 @@ services:
       timeout: 3s
       retries: 20
 
-  # Not used by Milestone 1 yet: live-collab pub/sub (M3) and the ARQ job queue (M6).
+  # Live-collab pub/sub between API servers (M3); later also the ARQ job queue (M6).
   redis:
     image: redis:7-alpine
     ports:
@@ -33,6 +33,9 @@ services:
       OMOIDE_DATABASE_URL: postgresql+psycopg://omoide:omoide@db:5432/omoide
       OMOIDE_JWT_SECRET: ${OMOIDE_JWT_SECRET:-dev-only-change-me-please-0123456789abcdef}
       OMOIDE_CORS_ORIGINS: http://localhost:8080
+      OMOIDE_REDIS_URL: redis://redis:6379/0
+      OMOIDE_WEBAUTHN_RP_ID: localhost
+      OMOIDE_WEBAUTHN_ORIGINS: http://localhost:8080
     depends_on:
       db:
         condition: service_healthy

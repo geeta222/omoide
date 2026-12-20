@@ -94,27 +94,27 @@ The basic diary that looks and feels real.
 The most important milestone, because this is what makes Omoide special.
 
 ### Sharing
-- [ ] `shares` table that stores who has access, to what (a page or a book) and which access (read only or read + write)
-- [ ] Invite links that expire
-- [ ] Share one page, or a whole book (new pages in the book are shared too)
-- [ ] Change access anytime
-- [ ] "Shared with" list
-- [ ] The friend sees **only** what was shared, and other pages and books don't exist for them
+- [x] `shares` table that stores who has access, to what (a page or a book) and which access (read only or read + write)
+- [x] Invite links that expire
+- [x] Share one page, or a whole book (new pages in the book are shared too)
+- [x] Change access anytime
+- [x] "Shared with" list
+- [x] The friend sees **only** what was shared, and other pages and books don't exist for them
 
 ### Live Collaboration
-- [ ] WebSocket server in FastAPI with one "room" per page
-- [ ] ⚠️ **Important:** build the server as a **simple relay**. It receives updates, checks permissions, saves them and passes them on, **without reading what's inside**. This makes adding encryption in Milestone 4 easy.
-- [ ] The server rejects any update from a read-only user. Hiding buttons in the UI is not enough.
-- [ ] Live cursors and a "Rahul is here" bubble (Yjs awareness)
-- [ ] Each person's writing marked with their name
-- [ ] Undo only your own changes (Yjs UndoManager)
-- [ ] Reconnect after the internet drops, sending only the missed changes
-- [ ] Redis pub/sub so friends on different servers still see each other
-- [ ] Removing a friend kicks them out of the room instantly
+- [x] WebSocket server in FastAPI with one "room" per page
+- [x] ⚠️ **Important:** build the server as a **simple relay**. It receives updates, checks permissions, saves them and passes them on, **without reading what's inside**. This makes adding encryption in Milestone 4 easy.
+- [x] The server rejects any update from a read-only user. Hiding buttons in the UI is not enough.
+- [x] Live cursors and a "Rahul is here" bubble (Yjs awareness)
+- [x] Each person's writing marked with their name
+- [x] Undo only your own changes (Yjs UndoManager)
+- [x] Reconnect after the internet drops, sending only the missed changes
+- [x] Redis pub/sub so friends on different servers still see each other
+- [x] Removing a friend kicks them out of the room instantly
 
 ### Testing
-- [ ] Playwright test that opens **two browsers** and checks that both see the same page
-- [ ] Test that a read-only friend can't change anything
+- [x] Playwright test that opens **two browsers** and checks that both see the same page
+- [x] Test that a read-only friend can't change anything
 
 **Done when:** two people edit the same page live, read only really is read only, and removing access works instantly. **Deploy it.**
 
@@ -125,23 +125,23 @@ The most important milestone, because this is what makes Omoide special.
 ## Milestone 4: Privacy and Offline 🔒 (Weeks 10–12)
 
 ### Offline
-- [ ] Save pages in the browser too (`y-indexeddb`)
-- [ ] Write with no internet, and sync automatically when back online
-- [ ] Make the app installable on phones (PWA)
+- [x] Save pages in the browser too (`y-indexeddb`)
+- [x] Write with no internet, and sync automatically when back online
+- [x] Make the app installable on phones (PWA)
 
 ### End-to-End Encryption
-- [ ] Create the keys in the browser with the Web Crypto API
-- [ ] Each user gets a key pair (a public key and a private key)
-- [ ] Each book and page gets its own lock key
-- [ ] Encrypt every update **before** it leaves the browser
-- [ ] To share, lock the book or page key with the friend's public key
-- [ ] When a friend is removed, change the key
-- [ ] Browsers save regular snapshots, since the server can't read or merge the data
+- [x] Create the keys in the browser with the Web Crypto API
+- [x] Each user gets a key pair (a public key and a private key)
+- [x] Each book and page gets its own lock key
+- [x] Encrypt every update **before** it leaves the browser
+- [x] To share, lock the book or page key with the friend's public key
+- [x] When a friend is removed, change the key
+- [x] Browsers save regular snapshots, since the server can't read or merge the data
 
 ### Account Safety
-- [ ] **Recovery key** shown at sign-up, so a forgotten password doesn't mean a lost diary
-- [ ] **Link a new device** by scanning a QR code from the old one
-- [ ] **Diary lock**: open the book with a fingerprint or face (passkeys/WebAuthn)
+- [x] **Recovery key** shown at sign-up, so a forgotten password doesn't mean a lost diary
+- [x] **Link a new device** by scanning a QR code from the old one
+- [x] **Diary lock**: open the book with a fingerprint or face (passkeys/WebAuthn)
 
 **Done when:** the database shows only scrambled data, a new laptop works after scanning the QR code, and the recovery key brings back an account. **Deploy it.**
 

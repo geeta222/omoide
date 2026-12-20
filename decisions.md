@@ -123,3 +123,99 @@
 ### Dustbin
 **What:** A small bin sits outside the book, at the bottom right. Clicking it asks which of the two open pages to throw away. The chosen page crumples into a ball and flies in an arc into the bin, whose lid opens and bumps shut. The page is then deleted, and a blank page is added if needed to keep facing pages even. Calm mode skips the animation.
 **Why no undo:** Asking which page to throw away is already a deliberate step. An undo bin can come later if it's missed.
+
+## Milestone 3: Sharing and writing together
+
+### Who can see what: one `shares` table, checked in one place
+**What:** A `shares` row says who (`user_id`) can reach what (`book_id`, plus `page_id`, which is empty for a whole book) and how (`read` or `write`). One person has at most one row per book or page. Every check lives in `app/access.py` (`book_role`, `page_role`, `get_book`, `get_page`), which every router and the WebSocket use.
+**Why:** If the rules were spread across routers, one forgotten check would leak a page. A whole-book share covers pages added later, because it points at the book and not at a list of pages.
+- People who can't see something get **404**, not 403, so they can't even tell that a book or page exists. 403 only goes to friends who can see a thing but lack the right (for example, writing with read-only access).
+- A friend who has only one page shared sees a book with just that page. Page numbers, page counts and the rest of the book are hidden.
+- The **lock code only applies to the owner**. A friend was given the pages on purpose, and asking them for the owner's code would mean sharing the code too.
+
+### Invite links: single use, expiring, the key in the `#fragment`
+**What:** The owner picks whole diary or one page, read or read + write, and 1, 3 or 7 days. That makes `/invite/<token>#k=<secret>`. Accepting it creates or raises the share (it never lowers existing access), marks the invite used, and deletes the wrapped key from the server. Pending links are listed and can be cancelled.
+**Why:** There's no friend search or email yet, so a link is the simplest way to reach someone. Single use means a forwarded link is worthless once it has been used. The secret after `#` is never sent to the server (see Milestone 4), so a leaked database row alone can't open the book.
+
+### The live server is a relay that never reads the writing
+**What:** `/api/ws/pages/{id}` keeps one room per page. Each binary update gets the next number in that page's sequence (`pages.last_seq`, raised with `UPDATE … RETURNING` so two servers can't hand out the same number). It is stored in `page_updates (page_id, seq)`, acknowledged to the sender, and passed to everyone else. Cursors (Yjs awareness) are only passed on, never stored.
+**Why:** The build plan asked for a relay so encryption could slot in later. The server never decodes Yjs: it only reads a small plain header (see "envelope" below), so it worked unchanged once updates became ciphertext.
+- **Permissions are checked on every update, not just on joining.** The role is read again from the database before each write, so a read-only friend's update is refused (`read-only`) even with a hand-written WebSocket client.
+- **Reconnecting sends only what was missed.** The browser remembers the last sequence number it has without gaps (`since`). The server sends the updates after it, or a snapshot first if those updates were already folded into one. Unacknowledged local updates are kept and resent.
+- **One send queue per connection** with a single writer task, so a slow phone can't hold up the room.
+
+### Redis pub/sub between servers
+**What:** `Hub` sends each room message through a broker. With `OMOIDE_REDIS_URL` set it is Redis (`omoide:room:<page>` and `omoide:control` channels). Without it, everything stays in one process. Tests use an in-memory broker that links two hubs, to show that two "servers" see each other's updates.
+**Why:** Friends may land on different API servers. Redis was already in Docker Compose. Messages carry the sending server's id, so a server ignores its own echo.
+
+### Removing a friend kicks them out instantly
+**What:** Removing or changing a share publishes an `access` control event. Every server rechecks its open connections for that book. Anyone who has lost access is closed with code 4403, and anyone whose access changed gets the new role on the spot. Deleting a page or book closes its rooms with 4404.
+**Why:** Waiting for the friend's next reconnect would let them keep reading, or writing, after removal.
+
+### Cursors, names and "who wrote this"
+**What:** Live cursors use TipTap's collaboration caret with Yjs awareness, and a small "Rahul is here" bubble shows who else is on the open pages. Text you type gets an `author` mark (id and name), added by a small plugin on local changes only. Once a page has more than one writer, each person's text is underlined in their colour, with a small legend of names under the page. Colours are worked out from the user id, so they're the same on every screen (hex, because the caret extension doesn't accept HSL).
+**Why marks and not Yjs's own attribution:** Marks live inside the document, so they survive snapshots, compaction and encryption with no extra server work.
+- **Undo only undoes your own changes**: TipTap's own history is turned off, and Yjs's UndoManager only tracks changes from this browser.
+
+### Playwright end-to-end tests
+**What:** `npm run e2e` starts the API on a temporary SQLite file and Vite, then opens two separate browsers (Aiko and Mei, later Rahul). The tests cover live typing both ways, the presence bubble, author marks, read-only friends (the editor is not editable *and* a forced WebSocket write is refused), stored updates being ciphertext only, removal and key rotation, a one-page share, offline writing, recovery keys and linking a device.
+**Why:** Sharing bugs only show up with more than one person, and unit tests can't check two real browsers.
+
+## Milestone 4: Privacy and offline
+
+### Offline first: y-indexeddb, a saved query cache, a PWA
+**What:** Each page's Yjs doc is also kept in IndexedDB (`omoide-page-<id>`), so it opens instantly and can be written offline. Changes made offline wait in the relay's queue and are sent on reconnect. The list of books and pages is saved in localStorage (TanStack Query persister), so the shelf opens with no network. `vite-plugin-pwa` makes the app installable and caches the app shell. `/api` is never cached by the service worker, because data comes from IndexedDB, not from HTTP caches.
+- **Locked diaries are not stored on the device.** A lock code that could be skipped by reading IndexedDB would be pointless.
+- **Signing out wipes** keys, local pages and the saved cache from this browser.
+- **Only nearby pages stay connected.** The open spread and its neighbours keep a live WebSocket, and other pages close theirs, so a 200-page diary doesn't open 200 sockets.
+- The browser's `offline` event closes the socket at once, and retrying waits for `online`. Browsers often leave a dead socket open for a long time.
+
+### End-to-end encryption: the key layers
+**What:** Everything uses the Web Crypto API in the browser.
+- **Each user** has an RSA-OAEP-3072 key pair. The public key is on the server. The private key stays in IndexedDB as a CryptoKey.
+- **Each book** has an AES-256-GCM key. It is stored locked with the owner's public key (`owner_key`), and once per whole-book friend with that friend's public key (`shares.shared_key`).
+- **Each page** has its own AES key, locked with the book key (`page_key`). A one-page share locks only that page key for the friend.
+- **Every Yjs update and snapshot is encrypted before it leaves the browser.**
+**Why per page and per book:** Sharing a single page must not open the rest of the book. Rotating one page's key shouldn't mean re-encrypting the whole book.
+**What stays plain:** titles, themes, page styles, dates and who has access. The shelf, sharing and lock code need these, and hiding them would mean a much bigger rewrite. This is written here so nobody assumes otherwise.
+
+### The envelope: a small plain header the server can check
+**What:** Every stored blob starts with one byte: `0xE0` = plain (only during the move to encryption), or `0xE1` + key version (4 bytes) + IV (12 bytes) + AES-GCM ciphertext. The header is the AES "additional data", so it can't be changed without breaking decryption. Snapshots from Milestone 1 with no header are still accepted until the page gets its first key.
+**Why:** The relay must refuse updates locked with an old key (`stale-key`) after a key change, and it can do that without reading any content.
+
+### Read-only is still enforced by the server
+**What:** A read-only friend needs the page key in order to read, and that same key could encrypt. So the server's role check per update (Milestone 3) is what stops them writing. Updates are not signed.
+**Why:** Signing every Yjs update would add a lot of code and slow every keystroke. The server can't read anything, but it does decide who may write. That trade-off is fine for a diary.
+
+### Removing a friend rotates the keys
+**What:** Removing a share marks the book (or page) `needs_rekey`. The owner's browser notices the next time the book is open (`ownerUpkeep`).
+1. It makes new keys.
+2. It rebuilds each page from the server (snapshot + `/updates`, checked for gaps) and encrypts it with the new key.
+3. It locks the new keys for the remaining friends, and sends everything in one request.
+The server refuses (409) unless the new snapshot covers the latest update (`covers_seq == last_seq`). It then deletes the old updates and any unused invites, raises `key_version`, and tells open rooms to reload.
+**Why the owner's browser:** Only browsers hold keys. A removed friend may still have the old key, but nothing written after the change uses it.
+- If the owner is offline, or a write sneaks in between, the 409 makes the browser try again later. Nothing is half-applied.
+- The upkeep loop always starts from freshly fetched data, and runs once more if new data arrives during a run. The first version used what was on screen and missed a removal that landed mid-run; the e2e test caught it.
+- The same upkeep gives first keys to books and pages made before encryption.
+
+### Browsers make the snapshots
+**What:** After about 100 updates, a browser with write access folds the page into one encrypted snapshot and uploads it with `covers_seq`. The server swaps it in and deletes older updates.
+**Why:** The server can't read or merge the data, so compaction has to happen where the keys are.
+
+### Recovery key, not a password-derived key
+**What:** At sign-up the browser shows a recovery key: 20 random bytes written as 8 groups of 4 letters. HKDF turns it into two separate keys. One encrypts a backup of the private key (`key_backup`). The other is a proof whose hash the server stores (`recovery_check`). "Forgot your password?" takes the email and recovery key and sets a new password. The browser then opens the backup itself.
+**Why not derive keys from the password:** Changing or resetting the password would then lock you out of your own diary, and a weak password would mean weak encryption. The two keys from HKDF mean the server can check you have the recovery key without ever being able to decrypt the backup.
+
+### Linking a new device with a QR code
+**What:** The new device makes a one-time ECDH P-256 key pair and shows a QR code (`/link#id=…&k=<public key>`, with a paste option too). The old device scans it, agrees a shared AES key, and uploads the private key encrypted with it. The new device collects it once; reading it deletes it from the server, and links expire after 10 minutes. Both screens show the same short code to compare before you confirm.
+**Why:** The server only relays ciphertext. The matching code stops a swapped QR from sending your key to someone else's device.
+
+### Passkeys open locked diaries
+**What:** Passkeys (WebAuthn, using `py_webauthn` on the server) can be registered in "Account & security". A locked diary then offers "Use fingerprint or face", which returns the same unlock token as the code. User verification is required. The challenge travels in a short-lived signed token instead of server-side storage.
+**Why:** It's a smoother lock that doesn't need typing. A stateless challenge keeps it working across several API servers with no shared store.
+- A passkey is a second way through the lock, not a key to the content. The content is protected by the encryption above.
+
+### Smaller choices
+- **Only the owner rekeys,** and new pages get keys from the moment they're created, so there is no plaintext window.
+- **QR code libraries load lazily** (`qrcode`, `jsqr`). The main bundle went from 627 KB back to 454 KB.
+- **Keys can only be set once per account** (`PUT /me/keys` is refused if keys exist). Replacing them would silently lock you out of every book.

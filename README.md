@@ -1,8 +1,8 @@
 # omoide · 思い出
 
-A diary that looks and feels like a real book: themes with falling petals, handwriting fonts and page turning. Later milestones add sharing pages with friends and writing together live.
+A diary that looks and feels like a real book: themes with falling petals, handwriting fonts and page turning. Share a page or a whole diary with friends and write together live, end-to-end encrypted, and keep writing offline.
 
-**Status:** Milestone 0 (setup) and Milestone 1 (the diary) are done. See [`build plan.md`](build%20plan.md).
+**Status:** Milestones 0 (setup), 1 (the diary), 3 (sharing and writing together) and 4 (privacy and offline) are done. Milestone 2 (drawing and stickers) is next. See [`build plan.md`](build%20plan.md).
 
 ## What works
 
@@ -19,6 +19,22 @@ A diary that looks and feels like a real book: themes with falling petals, handw
 - A date and time bar on every page.
 - The writing editor (TipTap). Each page is a **Yjs document** and **autosaves** with no Save button.
 - A daily quote reminder at a time you choose.
+
+**Sharing and writing together**
+
+- **Share** a whole diary or one page, **read only** or **read + write**, with an invite link that expires (1, 3 or 7 days) and works once. Change access or remove a friend anytime from "Shared with".
+- Friends see **only** what was shared. A diary shared with you shows up under "Shared with you".
+- **Live writing** over WebSockets: friends' cursors, a "Rahul is here" bubble, and each person's writing underlined in their colour. Undo only undoes your own changes.
+- The server checks every update, so a read-only friend can't write even with a custom client. Removing a friend disconnects them instantly. With Redis, friends on different servers still see each other.
+
+**Privacy and offline**
+
+- **End-to-end encrypted**: pages are encrypted in the browser (Web Crypto) before they're sent. The server stores and relays only ciphertext. Removing a friend changes the keys.
+- A **recovery key** at sign-up resets a forgotten password without losing the diary. **Link a new device** by scanning a QR code from one you're signed in on.
+- Open a locked diary with a **passkey** (fingerprint or face).
+- **Offline**: pages are kept in the browser (IndexedDB), writing offline syncs when you're back, and the app is installable as a **PWA**.
+
+What stays readable by the server: diary titles, themes, page styles, dates and who has access. See `decisions.md`.
 
 ## Run it
 
@@ -53,7 +69,13 @@ API docs: http://localhost:8000/docs
 ```bash
 cd backend  && pytest -q && ruff check app tests
 cd frontend && npm run typecheck && npm test && npm run build
+
+# End-to-end (two real browsers; starts its own API on :8100 and web app on :5180)
+cd frontend && npx playwright install chromium   # once
+cd frontend && npm run e2e
 ```
+
+The e2e tests use `backend/.venv` on Windows. Elsewhere, set `E2E_PYTHON` to a Python that has the backend installed.
 
 CI runs all of these on every push (`.github/workflows/ci.yml`).
 
@@ -62,15 +84,20 @@ CI runs all of these on every push (`.github/workflows/ci.yml`).
 ```
 backend/            FastAPI
   app/main.py       app, CORS, startup (tables + quote seed)
-  app/models.py     users, settings, books, pages, quotes
-  app/access.py     who can see or edit a book or page (sharing plugs in here)
-  app/routers/      auth, books, pages (+ Yjs snapshot), quotes
+  app/models.py     users, settings, books, pages, shares, invites, page_updates, passkeys, ...
+  app/access.py     who can see or edit a book or page (owner or share)
+  app/hub.py        live rooms + Redis pub/sub between servers
+  app/envelope.py   the small plain header on every encrypted update
+  app/routers/      auth, books, pages, shares, live (WebSocket), keys, passkeys, quotes
   tests/            pytest
 frontend/           React + Vite + TypeScript + Tailwind
   src/themes/       one file per theme (colors, cover, particles)
-  src/lib/pageDocs.ts   Yjs doc per page + autosave
+  src/lib/pageDocs.ts   Yjs doc per page + IndexedDB + live relay
+  src/lib/relay.ts      WebSocket client: catch-up, resend, encryption at send time
+  src/lib/crypto.ts     Web Crypto helpers; keys.ts and sharing.ts use them
   src/components/   FlipBook, DiaryPage, PageEditor, StylePanel, FallingParticles, ...
-  src/routes/       AuthRoute, Library (shelf), BookRoute
+  src/routes/       AuthRoute, Library (shelf), BookRoute, InviteRoute, LinkRoute
+  e2e/              Playwright tests (two browsers)
 docker-compose.yml  db (Postgres), redis, backend, frontend (nginx)
 decisions.md        what we chose and why
 ```
@@ -79,3 +106,5 @@ decisions.md        what we chose and why
 
 - Set a strong `OMOIDE_JWT_SECRET`.
 - Switch from `create_all` to Alembic migrations (see `decisions.md`).
+- Set `OMOIDE_WEBAUTHN_RP_ID` and `OMOIDE_WEBAUTHN_ORIGINS` to the real domain, and serve over HTTPS (Web Crypto and passkeys need a secure context away from localhost).
+- Set `OMOIDE_REDIS_URL` when running more than one API server.

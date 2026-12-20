@@ -97,6 +97,7 @@ export class PageRelay {
     doc.on('update', this.onDocUpdate)
     awareness.on('update', this.onAwarenessUpdate)
     window.addEventListener('online', this.onOnline)
+    window.addEventListener('offline', this.onOffline)
   }
 
   /** Restore what a previous visit saved (offline mode). */
@@ -131,6 +132,7 @@ export class PageRelay {
     this.doc.off('update', this.onDocUpdate)
     this.awareness.off('update', this.onAwarenessUpdate)
     window.removeEventListener('online', this.onOnline)
+    window.removeEventListener('offline', this.onOffline)
     clearTimeout(this.flushTimer)
     clearTimeout(this.persistTimer)
   }
@@ -186,11 +188,20 @@ export class PageRelay {
   private retry() {
     if (!this.wanted || this.stopped) return
     clearTimeout(this.retryTimer)
+    if (!navigator.onLine) {
+      this.setState('offline') // wait for the 'online' event instead of retrying blindly
+      return
+    }
     const wait = this.backoff * (0.75 + Math.random() / 2)
     this.backoff = Math.min(this.backoff * 2, MAX_BACKOFF_MS)
     this.retryTimer = setTimeout(() => {
       if (!this.ws) void this.open()
     }, wait)
+  }
+
+  /** The device lost its connection: stop pretending, keep edits queued (and saved locally). */
+  private onOffline = () => {
+    this.ws?.close(4001)
   }
 
   private onOnline = () => {

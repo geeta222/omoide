@@ -85,11 +85,18 @@ export function getLocalUser() {
   return localUser
 }
 
-/** A soft, readable colour per person, the same on every device. */
+/** A soft, readable colour per person, the same on every device (hex: the cursor plugin needs it). */
 export function colorFor(id: string): string {
   let h = 0
   for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0
-  return `hsl(${h % 360} 65% 48%)`
+  return hslToHex(h % 360, 0.65, 0.48)
+}
+
+function hslToHex(h: number, s: number, l: number): string {
+  const k = (n: number) => (n + h / 30) % 12
+  const a = s * Math.min(l, 1 - l)
+  const f = (n: number) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)))
+  return `#${[0, 8, 4].map((n) => Math.round(f(n) * 255).toString(16).padStart(2, '0')).join('')}`
 }
 
 const LOCAL_DB = (pageId: string) => `omoide-page-${pageId}`

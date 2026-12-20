@@ -200,7 +200,8 @@ class BookRekeyIn(BaseModel):
 
     key_version: int = Field(ge=1)
     owner_key: str = Field(max_length=2000)
-    shares: dict[uuid.UUID, str | None] = Field(default_factory=dict)  # whole-book shares (None: friend has no keys yet)
+    # Whole-book shares (None: that friend has no keys yet).
+    shares: dict[uuid.UUID, str | None] = Field(default_factory=dict)
     pages: dict[uuid.UUID, PageRekeyIn] = Field(default_factory=dict)
 
 

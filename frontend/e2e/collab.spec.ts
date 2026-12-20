@@ -117,6 +117,18 @@ test('two people write on the same page live, and read only is read only', async
   const rahulAuth = { Authorization: `Bearer ${await token(rahul.page)}` }
   expect((await rahul.page.request.get(`/api/pages/${pageId}/updates`, { headers: rahulAuth })).status()).toBe(404)
 
+  // Rahul knew the keys, so Aiko's browser changes them: new book key, new page keys.
+  const bookId = /\/books\/([\w-]+)/.exec(aiko.page.url())![1]
+  await expect
+    .poll(async () => {
+      const book = await (await aiko.page.request.get(`/api/books/${bookId}`, { headers: auth })).json()
+      return [book.key_version, book.needs_rekey]
+    })
+    .toEqual([2, false])
+  // Mei is still shared with: she got the new key and keeps reading along.
+  await write(aiko.page, ' After the key change.')
+  await expect(pageText(mei.page)).toContainText('After the key change.')
+
   for (const p of [aiko, rahul, mei]) await p.ctx.close()
 })
 

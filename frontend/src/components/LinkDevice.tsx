@@ -63,7 +63,14 @@ export function ShowLinkQr({ userId, onLinked }: { userId: string; onLinked: () 
         open the link below on that device.)
       </p>
       {qr ? (
-        <img src={qr} alt="QR code to link this device" className="mx-auto rounded-xl bg-white p-2" width={260} height={260} />
+        <img
+          src={qr}
+          alt="QR code to link this device"
+          className="mx-auto rounded-xl bg-white p-2"
+          width={260}
+          height={260}
+          data-link={link}
+        />
       ) : (
         <div className="mx-auto grid h-[260px] w-[260px] place-items-center rounded-xl bg-bg2 text-sm text-muted">
           Making a code…
@@ -71,7 +78,7 @@ export function ShowLinkQr({ userId, onLinked }: { userId: string; onLinked: () 
       )}
       {code && (
         <p className="text-sm">
-          Check both screens show <b className="font-mono tracking-widest">{code}</b>
+          Check both screens show <b className="font-mono tracking-widest" data-testid="link-code">{code}</b>
         </p>
       )}
       {link && (
@@ -147,7 +154,9 @@ export function SendKeyToDevice({ initialLink, onDone }: { initialLink?: string;
     return (
       <div className="space-y-3 text-center">
         <p className="text-sm">Does the new device show this code?</p>
-        <p className="font-mono text-2xl tracking-widest">{target.code}</p>
+        <p className="font-mono text-2xl tracking-widest" data-testid="link-code">
+          {target.code}
+        </p>
         <p className="text-xs text-muted">Only say yes if it matches. That device will be able to read all your diaries.</p>
         <div className="flex gap-2">
           <button className="btn btn-ghost flex-1" onClick={() => setTarget(null)}>
