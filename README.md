@@ -25,6 +25,7 @@ A diary that looks and feels like a real book: themes with falling petals, handw
 - **Share** a whole diary or one page, **read only** or **read + write**, with an invite link that expires (1, 3 or 7 days) and works once. Change access or remove a friend anytime from "Shared with".
 - Friends see **only** what was shared. A diary shared with you shows up under "Shared with you".
 - **Live writing** over WebSockets: friends' cursors, a "Rahul is here" bubble, and each person's writing underlined in their colour. Undo only undoes your own changes.
+- A **laser pen** with a colour choice: drag on a page to draw a glowing line that fades away, and friends on the page see it live. Nothing is saved.
 - The server checks every update, so a read-only friend can't write even with a custom client. Removing a friend disconnects them instantly. With Redis, friends on different servers still see each other.
 
 **Privacy and offline**

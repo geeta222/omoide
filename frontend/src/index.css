@@ -525,3 +525,30 @@ body {
 .presence {
   border: 1px solid var(--c-border);
 }
+
+/* ---------- Laser pen ---------- */
+/* A see-through layer over each page. It only catches the pointer while the pen is out,
+   so writing and selecting work normally the rest of the time. */
+.laser-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 5;
+  pointer-events: none;
+}
+.laser-layer.is-on {
+  pointer-events: auto;
+  touch-action: none;
+  cursor: crosshair;
+  /* A faint tint so it's clear the page is in pointing mode, not writing mode. */
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--laser) 45%, transparent);
+}
+.laser-dot {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 999px;
+  background: var(--laser);
+  box-shadow: 0 0 6px var(--laser), 0 0 2px var(--laser);
+}

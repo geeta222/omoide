@@ -365,11 +365,23 @@ export class PageRelay {
     origin: unknown,
   ) => {
     if (origin === RELAY_ORIGIN) {
-      this.hooks.onChange()
+      // Cursor and laser moves don't change anything the page shows around the editor,
+      // so only arrivals, departures and name changes re-render it.
+      if (added.length || removed.length || updated.some((id) => this.userChanged(id))) this.hooks.onChange()
+      for (const id of removed) this.userSigs.delete(id)
       return
     }
     const mine = [...added, ...updated, ...removed].filter((id) => id === this.doc.clientID)
     if (mine.length) this.sendAwareness(mine)
+  }
+
+  private userSigs = new Map<number, string>()
+
+  private userChanged(client: number): boolean {
+    const sig = JSON.stringify(this.awareness.getStates().get(client)?.user ?? null)
+    if (this.userSigs.get(client) === sig) return false
+    this.userSigs.set(client, sig)
+    return true
   }
 
   private sendAwareness(clients: number[]) {

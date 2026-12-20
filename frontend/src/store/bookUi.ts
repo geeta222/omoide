@@ -21,6 +21,9 @@ interface BookUiState {
   pageOrder: string[]
   /** Who wrote on each page, when more than one person did. */
   authors: Record<string, Author[]>
+  /** The laser pen is out: dragging on a page draws a fading line instead of selecting text. */
+  laserOn: boolean
+  setLaserOn: (on: boolean) => void
   setBookAccess: (canAddPages: boolean, pageOrder: string[]) => void
   setAuthors: (pageId: string, authors: Author[]) => void
   setCarry: (carry: BookUiState['carry']) => void
@@ -43,6 +46,8 @@ export const useBookUi = create<BookUiState>()((set) => ({
   canAddPages: true,
   pageOrder: [],
   authors: {},
+  laserOn: false,
+  setLaserOn: (laserOn) => set({ laserOn }),
   setBookAccess: (canAddPages, pageOrder) => set({ canAddPages, pageOrder }),
   setAuthors: (pageId, authors) =>
     set((s) => {

@@ -5,6 +5,7 @@ import { colorFor } from '../lib/pageDocs'
 import { useBookUi } from '../store/bookUi'
 import { usePrefs } from '../store/prefs'
 import { DateTimeBar } from './DateTimeBar'
+import { LaserLayer } from './LaserLayer'
 import { PageEditor } from './PageEditor'
 
 interface Props {
@@ -53,6 +54,7 @@ export const DiaryPage = forwardRef<HTMLDivElement, Props>(function DiaryPage({ 
             <PageStatus pageId={pageId} />
             <span className="font-hand text-base">{index + 1}</span>
           </footer>
+          <LaserLayer pageId={pageId} />
         </div>
       )}
     </div>

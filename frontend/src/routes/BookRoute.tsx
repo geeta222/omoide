@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { BookCover } from '../components/BookCover'
 import { DiarySettings } from '../components/DiarySettings'
 import { Dustbin } from '../components/Dustbin'
+import { LaserTool } from '../components/LaserTool'
 import { FlipBook, TWO_PAGE_MIN_WIDTH, type FlipBookHandle } from '../components/FlipBook'
 import { SharePanel } from '../components/SharePanel'
 import { StylePanel } from '../components/StylePanel'
@@ -450,7 +451,7 @@ export function BookRoute() {
       </div>
 
       <footer className="bars-in relative z-30 flex items-center justify-between gap-2 px-3 py-2">
-        <span className="w-12" aria-hidden />
+        <LaserTool />
         <nav className="flex flex-wrap items-center justify-center gap-2 sm:gap-3" aria-label="Turn pages">
           <button className="btn btn-ghost" onClick={() => flipRef.current?.prev()} disabled={atStart}>
             Previous

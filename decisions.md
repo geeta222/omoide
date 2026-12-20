@@ -219,3 +219,14 @@ The server refuses (409) unless the new snapshot covers the latest update (`cove
 - **Only the owner rekeys,** and new pages get keys from the moment they're created, so there is no plaintext window.
 - **QR code libraries load lazily** (`qrcode`, `jsqr`). The main bundle went from 627 KB back to 454 KB.
 - **Keys can only be set once per account** (`PUT /me/keys` is refused if keys exist). Replacing them would silently lock you out of every book.
+
+## Extra: laser pen
+
+### A pointer that fades, sent like a cursor
+**What:** A "Laser" switch at the bottom left, with a colour menu: six preset colours plus "Any colour" (a colour picker). The colour is remembered on this device. While the pen is out, pressing and dragging on a page draws a glowing line that fades over about a second. Esc puts the pen away. Friends on the same page see the line live, in your colour.
+**How:** A see-through canvas sits over each page and only catches the pointer while the pen is out, so writing works normally the rest of the time. Your recent points (0 to 1 across the page, so they land in the same place on any screen size) travel in Yjs awareness as `laser`, at most 25 times a second. Each message repeats the last 24 points with a running number, so the receiver skips points it has seen, and a lost message only loses a sliver of the line.
+**Why awareness and not the document:** A laser line is gone a second later, so it must never be saved, synced to IndexedDB or kept in the page history. Awareness is already encrypted, relayed and never stored (Milestone 3), so the server needed no change.
+- **Read-only friends can use it too.** Pointing doesn't change the page, and "look here" is most useful to someone who can't write.
+- **Friends' messages are checked** (hex colour only, numbers in range, a small number of points) before drawing, since they come from another browser.
+- Calm mode draws the line without the glow.
+- **Cursor and laser moves no longer re-render the page around the editor.** Before, every awareness message from a friend refreshed the page's status. Now only friends arriving, leaving or renaming do, which matters at 25 messages a second.

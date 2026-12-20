@@ -171,3 +171,59 @@ test('sharing one page shows only that page', async ({ browser }) => {
 
   for (const p of [aiko, rahul]) await p.ctx.close()
 })
+
+test('the laser pen draws a fading line that friends see live, in the colour picked', async ({ browser }) => {
+  const aiko = await person(browser, 'Aiko')
+  await aiko.page.getByRole('link', { name: /My Diary/ }).first().click()
+  await openBook(aiko.page)
+  await write(aiko.page, 'Look here.')
+
+  // A read-only friend can still point: the laser is never saved, so it doesn't change the page.
+  const mei = await person(browser, 'Mei')
+  await accept(mei.page, await invite(aiko.page, { access: 'Read only' }))
+  await openBook(mei.page)
+  await expect(aiko.page.getByText('Mei is here')).toBeVisible()
+
+  // Pick green, which also takes the pen out.
+  await aiko.page.getByRole('button', { name: 'Laser colour' }).click()
+  await aiko.page.getByRole('radio', { name: 'Green' }).click()
+  await expect(aiko.page.getByRole('button', { name: 'Laser pen', pressed: true })).toBeVisible()
+
+  const layer = aiko.page.getByTestId('laser-layer').first()
+  const box = (await layer.boundingBox())!
+  let drawing = true
+  const draw = (async () => {
+    while (drawing) {
+      await aiko.page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.4)
+      await aiko.page.mouse.down()
+      for (let i = 0; i <= 20; i++) {
+        await aiko.page.mouse.move(box.x + box.width * (0.2 + i * 0.03), box.y + box.height * (0.4 + Math.sin(i / 3) * 0.05))
+      }
+      await aiko.page.mouse.up()
+    }
+  })()
+
+  /** How many clearly green pixels Mei's copy of page 1 shows. */
+  const greenOnMei = () =>
+    mei.page.getByTestId('laser-layer').first().evaluate((el) => {
+      const c = el as HTMLCanvasElement
+      const data = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data
+      let green = 0
+      for (let i = 0; i < data.length; i += 4) if (data[i + 3] > 60 && data[i + 1] > data[i] + 40) green++
+      return green
+    })
+  await expect.poll(greenOnMei, { timeout: 15_000 }).toBeGreaterThan(50)
+  drawing = false
+  await draw
+
+  // It fades away by itself, and the page's writing is untouched.
+  await expect.poll(greenOnMei, { timeout: 5_000 }).toBe(0)
+  await expect(pageText(mei.page)).toHaveText('Look here.')
+
+  // Esc puts the pen away, and clicking the page writes again.
+  await aiko.page.keyboard.press('Escape')
+  await expect(aiko.page.getByRole('button', { name: 'Laser pen', pressed: false })).toBeVisible()
+  await write(aiko.page, ' Still writing.')
+  await expect(pageText(mei.page)).toContainText('Still writing.')
+  expect(await aiko.page.evaluate(() => JSON.parse(localStorage.getItem('omoide-prefs')!).state.laserColor)).toBe('#30d158')
+})
