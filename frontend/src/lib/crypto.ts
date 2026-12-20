@@ -148,9 +148,9 @@ export async function open(
   if (v === 0) return asBuf(data.subarray(1))
   const key = await keyFor(v)
   if (!key) throw new Error(`No key for version ${v}`)
-  const head = data.subarray(0, 5)
-  const iv = data.subarray(5, HEADER)
-  const pt = await subtle.decrypt({ name: 'AES-GCM', iv, additionalData: head }, key, data.subarray(HEADER))
+  const head = asBuf(data.subarray(0, 5))
+  const iv = asBuf(data.subarray(5, HEADER))
+  const pt = await subtle.decrypt({ name: 'AES-GCM', iv, additionalData: head }, key, asBuf(data.subarray(HEADER)))
   return new Uint8Array(pt)
 }
 

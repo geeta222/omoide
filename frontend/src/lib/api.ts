@@ -134,6 +134,8 @@ interface RequestOptions {
   keepalive?: boolean
   /** Send this diary's unlock token (defaults to the open book). */
   bookId?: string
+  /** Use this login token instead of the saved one (right after sign-up, before saving it). */
+  token?: string
 }
 
 /** HTTP 423: the diary has a lock code and we have no valid unlock token for it. */
@@ -141,7 +143,7 @@ export const LOCKED = 423
 
 export async function request(path: string, opts: RequestOptions = {}): Promise<Response> {
   const headers: Record<string, string> = {}
-  const token = useAuth.getState().token
+  const token = opts.token ?? useAuth.getState().token
   if (token) headers.Authorization = `Bearer ${token}`
   const locks = useLocks.getState()
   const lockBook = opts.bookId ?? locks.activeBookId
@@ -163,7 +165,7 @@ export async function request(path: string, opts: RequestOptions = {}): Promise<
   }
 
   if (!res.ok) {
-    if (res.status === 401 && token) useAuth.getState().logout()
+    if (res.status === 401 && token && !opts.token) useAuth.getState().logout()
     if (res.status === LOCKED && lockBook) locks.forget(lockBook) // token expired: ask for the code again
     let message = res.statusText || 'Something went wrong'
     try {

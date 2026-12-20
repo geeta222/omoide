@@ -1,10 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useMe, useUpdateSettings } from '../lib/hooks'
+import { forgetKeys, useKeys } from '../lib/keys'
 import { dropAll, flushAll } from '../lib/pageDocs'
 import { useAuth } from '../store/auth'
 import { useBookUi } from '../store/bookUi'
+import { useLocks } from '../store/locks'
 import { usePrefs } from '../store/prefs'
+
+const AccountSecurityDialog = lazy(() => import('./AccountSecurity').then((m) => ({ default: m.AccountSecurityDialog })))
 
 function Toggle({ label, hint, on, onChange }: { label: string; hint: string; on: boolean; onChange: (v: boolean) => void }) {
   return (
@@ -32,6 +36,8 @@ export function SettingsMenu() {
   const logout = useAuth((s) => s.logout)
   const setQuoteOpen = useBookUi((s) => s.setQuoteOpen)
   const qc = useQueryClient()
+  const hasKey = useKeys((s) => s.status === 'ready')
+  const [dialog, setDialog] = useState<'link' | 'recovery' | 'passkeys' | null>(null)
 
   useEffect(() => {
     if (!open) return
@@ -47,11 +53,22 @@ export function SettingsMenu() {
 
   const reminder = me.data?.settings.reminder_time?.slice(0, 5) ?? ''
 
+  // Signing out leaves nothing readable behind on this device: the private key and the
+  // pages kept for offline use are deleted. Signing in again asks for a QR code or the recovery key.
   const signOut = async () => {
     await flushAll()
-    dropAll()
+    await dropAll(true)
+    await forgetKeys()
+    useLocks.setState({ tokens: {} })
+    sessionStorage.removeItem('omoide-key-skip')
     logout()
     qc.clear()
+    localStorage.removeItem('omoide-cache')
+  }
+
+  const show = (d: typeof dialog) => {
+    setOpen(false)
+    setDialog(d)
   }
 
   return (
@@ -107,10 +124,32 @@ export function SettingsMenu() {
             </button>
           </div>
           <hr className="my-1 border-border" />
+          {hasKey && (
+            <button className="w-full rounded-xl px-2 py-2 text-left hover:bg-bg2" onClick={() => show('link')}>
+              <span className="block font-semibold">Link a new device</span>
+              <span className="block text-xs text-muted">Scan its code to open your diaries there</span>
+            </button>
+          )}
+          <button className="w-full rounded-xl px-2 py-2 text-left hover:bg-bg2" onClick={() => show('passkeys')}>
+            <span className="block font-semibold">Fingerprint or face unlock</span>
+            <span className="block text-xs text-muted">Open locked diaries without typing the code</span>
+          </button>
+          {hasKey && (
+            <button className="w-full rounded-xl px-2 py-2 text-left hover:bg-bg2" onClick={() => show('recovery')}>
+              <span className="block font-semibold">New recovery key</span>
+              <span className="block text-xs text-muted">If you lost the old one</span>
+            </button>
+          )}
+          <hr className="my-1 border-border" />
           <button className="w-full rounded-xl px-2 py-2 text-left hover:bg-bg2" onClick={signOut}>
             Sign out
           </button>
         </div>
+      )}
+      {dialog && (
+        <Suspense fallback={null}>
+          <AccountSecurityDialog panel={dialog} onClose={() => setDialog(null)} />
+        </Suspense>
       )}
     </div>
   )

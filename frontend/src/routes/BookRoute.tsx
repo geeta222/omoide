@@ -5,12 +5,24 @@ import { BookCover } from '../components/BookCover'
 import { DiarySettings } from '../components/DiarySettings'
 import { Dustbin } from '../components/Dustbin'
 import { FlipBook, TWO_PAGE_MIN_WIDTH, type FlipBookHandle } from '../components/FlipBook'
+import { SharePanel } from '../components/SharePanel'
 import { StylePanel } from '../components/StylePanel'
 import { UnlockForm } from '../components/UnlockForm'
-import type { ThemeId } from '../lib/api'
+import { ApiError, type Book, type Page, type ThemeId } from '../lib/api'
 import { localToday, styleOf } from '../lib/dates'
-import { keys, useAddPage, useBook, useIsUnlocked, usePages, useThrowAwayPage, useUpdateBook } from '../lib/hooks'
-import { dropPageDoc, flushAll } from '../lib/pageDocs'
+import {
+  keys,
+  useAddPage,
+  useBook,
+  useIsUnlocked,
+  usePages,
+  usePresence,
+  useThrowAwayPage,
+  useUpdateBook,
+} from '../lib/hooks'
+import { useKeys } from '../lib/keys'
+import { dropPageDoc, flushAll, setNearPages } from '../lib/pageDocs'
+import { ownerUpkeep } from '../lib/sharing'
 import { useBookUi } from '../store/bookUi'
 import { useLocks } from '../store/locks'
 import { usePrefs } from '../store/prefs'
@@ -92,6 +104,10 @@ export function BookRoute() {
   const theme = getTheme(book.data?.theme)
   const list = pages.data ?? []
   const pageIds = list.map((p) => p.id)
+  const owner = book.data?.role === 'owner'
+  // Owner, or write access to the whole book: may add pages. (A page share is just that page.)
+  const canWriteBook = owner || book.data?.role === 'write'
+  const keyStatus = useKeys((s) => s.status)
   const box = stage ? bookBox(stage) : null
   const twoPages = !!box?.twoPages
 
@@ -117,15 +133,54 @@ export function BookRoute() {
   }, [book.data, setTheme])
 
   // A diary always opens on two facing pages: top up an empty or odd book to a full spread.
+  // (Friends can't add pages; a friend with one shared page just sees that page.)
   useEffect(() => {
     const n = pages.data?.length
-    if (n === undefined || evening.current || (n > 0 && n % 2 === 0)) return
+    if (n === undefined || !canWriteBook || evening.current || (n > 0 && n % 2 === 0)) return
     evening.current = true
     addPage.mutate(
       { count: n === 0 ? 2 : 1, ...styleOf(pages.data![n - 1]), entry_date: localToday() },
       { onSettled: () => (evening.current = false) },
     )
-  }, [pages.data, addPage])
+  }, [pages.data, addPage, canWriteBook])
+
+  // Carry-over needs to know if the last page can grow into new pages.
+  const pageKey = pageIds.join(',')
+  useEffect(() => {
+    useBookUi.getState().setBookAccess(canWriteBook, pageKey ? pageKey.split(',') : [])
+  }, [canWriteBook, pageKey])
+
+  // The owner's browser quietly keeps the encryption up to date: first keys for older pages,
+  // and new keys after a friend was removed (they knew the old ones).
+  const [upkeepRun, setUpkeepRun] = useState(0)
+  const upkeepBusy = useRef(false)
+  const bookRow = book.data
+  const pageRows = pages.data
+  useEffect(() => {
+    if (!bookRow || !pageRows || bookRow.role !== 'owner' || keyStatus !== 'ready' || !unlocked) return
+    if (upkeepBusy.current || !navigator.onLine) return
+    const needed =
+      bookRow.key_version === 0 || bookRow.needs_rekey || pageRows.some((p) => p.key_version === 0 || p.needs_rekey)
+    if (!needed && upkeepRun === 0) return
+    upkeepBusy.current = true
+    const reload = async () => {
+      const [b, p] = await Promise.all([
+        qc.fetchQuery<Book>({ queryKey: keys.book(bookId), staleTime: 0 }),
+        qc.fetchQuery<Page[]>({ queryKey: keys.pages(bookId), staleTime: 0 }),
+      ])
+      return { book: b, pages: p }
+    }
+    ownerUpkeep(bookRow, pageRows, reload)
+      .then(async (changed) => {
+        if (changed) await reload()
+      })
+      .catch((err) => console.warn('encryption upkeep will retry next time', err))
+      .finally(() => {
+        upkeepBusy.current = false
+      })
+    // Runs when the book opens, and again after a friend is removed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bookRow?.id, bookRow?.needs_rekey, bookRow?.key_version, keyStatus, unlocked, upkeepRun, !!pageRows])
 
   // A locked diary that loses its unlock (expired, or relocked) closes again.
   useEffect(() => {
@@ -136,6 +191,19 @@ export function BookRoute() {
   const spreadStart = twoPages ? current - (current % 2) : current
   const visible = list.slice(spreadStart, spreadStart + (twoPages ? 2 : 1))
   const activePage = visible.find((p) => p.id === activePageId) ?? visible[0]
+
+  // Live connections only for the pages on screen and the spreads either side.
+  const nearKey = list
+    .slice(Math.max(0, spreadStart - 2), spreadStart + (twoPages ? 4 : 2))
+    .map((p) => p.id)
+    .join(',')
+  const isOpen = phase === 'open' || phase === 'closing'
+  useEffect(() => {
+    setNearPages(isOpen && nearKey ? nearKey.split(',') : [])
+  }, [isOpen, nearKey])
+  useEffect(() => () => setNearPages([]), [])
+
+  const here = usePresence(visible.map((p) => p.id))
   useEffect(() => {
     if (activePage && activePage.id !== activePageId) setActivePage(activePage.id)
   }, [activePage, activePageId, setActivePage])
@@ -256,9 +324,12 @@ export function BookRoute() {
   }
 
   if (book.isError || pages.isError) {
+    const gone = [book.error, pages.error].some((e) => e instanceof ApiError && e.status === 404)
     return (
       <div className="mx-auto max-w-md p-8 text-center">
-        <p className="mb-4">This diary couldn’t be opened.</p>
+        <p className="mb-4">
+          {gone ? 'This diary isn’t shared with you any more, or it was deleted.' : 'This diary couldn’t be opened.'}
+        </p>
         <Link className="btn btn-primary" to="/">
           Back to your shelf
         </Link>
@@ -296,8 +367,9 @@ export function BookRoute() {
           <button className="btn btn-ghost" onClick={() => navigate('/')}>
             Back to shelf
           </button>
-          <ThemeSwitch value={book.data.theme} onChange={(t) => updateBook.mutate({ theme: t })} />
-          <DiarySettings book={book.data} />
+          {owner && <ThemeSwitch value={book.data.theme} onChange={(t) => updateBook.mutate({ theme: t })} />}
+          {owner && <DiarySettings book={book.data} />}
+          <SharePanel book={book.data} page={undefined} pageNumber={undefined} onRemoved={() => setUpkeepRun((n) => n + 1)} />
         </div>
       </div>
     )
@@ -310,7 +382,8 @@ export function BookRoute() {
     visible.length === 2
       ? `Pages ${spreadStart + 1} and ${spreadStart + 2} of ${list.length}`
       : `Page ${Math.min(spreadStart + 1, list.length)} of ${list.length}`
-  const ready = pageIds.length > 0 && pageIds.length % 2 === 0 && !!box && box.h > 100
+  const ready = pageIds.length > 0 && (pageIds.length % 2 === 0 || !canWriteBook) && !!box && box.h > 100
+  const pageNumber = activePage ? list.indexOf(activePage) + 1 : undefined
 
   return (
     <div className="fixed inset-0 z-20 flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
@@ -320,11 +393,23 @@ export function BookRoute() {
             Close book
           </button>
           <h1 className="font-hand truncate text-2xl">{book.data.title}</h1>
+          {!owner && (
+            <span className="shrink-0 rounded-full bg-bg2 px-2 py-0.5 text-xs text-muted">
+              {activePage?.role === 'read' ? 'Read only' : `${book.data.owner_name ?? 'A friend'}’s diary`}
+            </span>
+          )}
+          <Presence people={here} />
         </div>
-        <StylePanel bookId={bookId} page={activePage} />
+        {activePage && activePage.role !== 'read' && <StylePanel bookId={bookId} page={activePage} />}
         <div className="flex items-center gap-2">
-          <ThemeSwitch value={book.data.theme} onChange={(t) => updateBook.mutate({ theme: t })} />
-          <DiarySettings book={book.data} />
+          {owner && <ThemeSwitch value={book.data.theme} onChange={(t) => updateBook.mutate({ theme: t })} />}
+          <SharePanel
+            book={book.data}
+            page={activePage}
+            pageNumber={pageNumber}
+            onRemoved={() => setUpkeepRun((n) => n + 1)}
+          />
+          {owner && <DiarySettings book={book.data} />}
         </div>
       </header>
 
@@ -365,17 +450,52 @@ export function BookRoute() {
           <button className="btn btn-ghost" onClick={() => flipRef.current?.next()} disabled={atEnd}>
             Next
           </button>
-          <button className="btn btn-primary" onClick={addSpread} disabled={addPage.isPending}>
-            Add two pages
-          </button>
+          {canWriteBook && (
+            <button className="btn btn-primary" onClick={addSpread} disabled={addPage.isPending}>
+              Add two pages
+            </button>
+          )}
         </nav>
-        <Dustbin
-          pages={visible.map((p) => ({ id: p.id, number: list.indexOf(p) + 1 }))}
-          calm={calm}
-          onThrow={(id) => throwAway.mutateAsync(id)}
-        />
+        {owner ? (
+          <Dustbin
+            pages={visible.map((p) => ({ id: p.id, number: list.indexOf(p) + 1 }))}
+            calm={calm}
+            onThrow={(id) => throwAway.mutateAsync(id)}
+          />
+        ) : (
+          <span className="w-12" aria-hidden />
+        )}
       </footer>
     </div>
+  )
+}
+
+/** "Rahul is here": friends on the pages you're looking at, right now. */
+function Presence({ people }: { people: { id: string; name: string; color: string }[] }) {
+  if (!people.length) return null
+  const names = people.map((p) => p.name)
+  const text =
+    names.length === 1
+      ? `${names[0]} is here`
+      : names.length === 2
+        ? `${names[0]} and ${names[1]} are here`
+        : `${names[0]} and ${names.length - 1} others are here`
+  return (
+    <span className="presence rise flex shrink-0 items-center gap-1.5 rounded-full bg-paper/80 px-2.5 py-1 text-xs shadow-sm" aria-live="polite">
+      <span className="flex -space-x-1">
+        {people.slice(0, 3).map((p) => (
+          <span
+            key={p.id}
+            className="grid h-5 w-5 place-items-center rounded-full text-[0.6rem] font-bold text-white ring-2 ring-paper"
+            style={{ background: p.color }}
+            aria-hidden
+          >
+            {p.name.slice(0, 1).toUpperCase()}
+          </span>
+        ))}
+      </span>
+      {text}
+    </span>
   )
 }
 

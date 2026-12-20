@@ -1,37 +1,93 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { BookCover } from '../components/BookCover'
-import { api, type ThemeId } from '../lib/api'
+import { RecoveryKeyCard } from '../components/RecoveryKeyCard'
+import { api, type Me, type ThemeId } from '../lib/api'
+import { parseRecoveryKey, recoveryKeys, restorePrivateKey } from '../lib/crypto'
+import { makeAccountKeys, storeKeys } from '../lib/keys'
 import { useAuth } from '../store/auth'
 import { usePrefs } from '../store/prefs'
 import { getTheme } from '../themes'
 
+type Mode = 'signup' | 'login' | 'recover'
+
 export function AuthRoute() {
-  const [mode, setMode] = useState<'login' | 'signup'>('signup')
+  const [mode, setMode] = useState<Mode>('signup')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [name, setName] = useState('')
+  const [recovery, setRecovery] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState<string | null>(null)
+  // After sign-up: the recovery key is shown before you go in.
+  const [newAccount, setNewAccount] = useState<{ token: string; recoveryKey: string } | null>(null)
   const setToken = useAuth((s) => s.setToken)
   const themeId = usePrefs((s) => s.themeId) as ThemeId
   const night = usePrefs((s) => s.nightMode)
   const qc = useQueryClient()
 
+  const enter = (token: string) => {
+    qc.clear()
+    setToken(token)
+  }
+
+  const signup = async () => {
+    setBusy('Making your keys…')
+    // The key pair and recovery key are made here, in your browser. The server gets the
+    // public key and a backup of the private key that only the recovery key can open.
+    const keys = await makeAccountKeys()
+    setBusy('Creating your diary…')
+    const { access_token } = await api<{ access_token: string }>('/auth/signup', {
+      method: 'POST',
+      json: { email, password, display_name: name || null, keys: keys.body },
+    })
+    const me = await api<Me>('/me', { token: access_token })
+    await storeKeys(me.id, keys.privateKey)
+    setNewAccount({ token: access_token, recoveryKey: keys.recoveryKey })
+  }
+
+  const login = async () => {
+    setBusy('Opening…')
+    const { access_token } = await api<{ access_token: string }>('/auth/login', {
+      method: 'POST',
+      json: { email, password },
+    })
+    enter(access_token)
+  }
+
+  const recover = async () => {
+    const secret = parseRecoveryKey(recovery)
+    if (!secret) throw new Error('That doesn’t look like a recovery key (8 groups of 4 letters and numbers).')
+    setBusy('Checking your recovery key…')
+    const { backupKey, proof } = await recoveryKeys(secret)
+    const { access_token } = await api<{ access_token: string }>('/auth/recover', {
+      method: 'POST',
+      json: { email, recovery_proof: proof, new_password: password },
+    })
+    // The same recovery key opens the backup of your private key: this device is ready too.
+    const { key_backup } = await api<{ key_backup: string | null }>('/me/keys', { token: access_token })
+    if (key_backup) {
+      const me = await api<Me>('/me', { token: access_token })
+      await storeKeys(me.id, await restorePrivateKey(key_backup, backupKey))
+    }
+    enter(access_token)
+  }
+
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     setError(null)
-    setBusy(true)
     try {
-      const body = mode === 'signup' ? { email, password, display_name: name || null } : { email, password }
-      const { access_token } = await api<{ access_token: string }>(`/auth/${mode}`, { method: 'POST', json: body })
-      qc.clear()
-      setToken(access_token)
+      await (mode === 'signup' ? signup() : mode === 'login' ? login() : recover())
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong')
     } finally {
-      setBusy(false)
+      setBusy(null)
     }
+  }
+
+  const switchTo = (m: Mode) => {
+    setMode(m)
+    setError(null)
   }
 
   return (
@@ -41,59 +97,101 @@ export function AuthRoute() {
       </div>
 
       <div className="glass rise mx-auto w-full max-w-sm rounded-3xl p-7 shadow-xl">
-        <h1 className="font-hand text-5xl text-accent">omoide</h1>
-        <p className="mb-6 text-sm text-muted">思い出 · a diary that feels like a real book</p>
+        {newAccount ? (
+          <RecoveryKeyCard
+            recoveryKey={newAccount.recoveryKey}
+            doneLabel="Open my diary"
+            onDone={() => enter(newAccount.token)}
+          />
+        ) : (
+          <>
+            <h1 className="font-hand text-5xl text-accent">omoide</h1>
+            <p className="mb-6 text-sm text-muted">思い出 · a diary that feels like a real book</p>
 
-        <div role="tablist" className="mb-5 grid grid-cols-2 rounded-full bg-bg2 p-1 text-sm">
-          {(['signup', 'login'] as const).map((m) => (
-            <button
-              key={m}
-              role="tab"
-              aria-selected={mode === m}
-              onClick={() => {
-                setMode(m)
-                setError(null)
-              }}
-              className={`rounded-full py-2 font-semibold transition-colors ${mode === m ? 'bg-paper shadow' : 'text-muted'}`}
-            >
-              {m === 'signup' ? 'Sign up' : 'Log in'}
-            </button>
-          ))}
-        </div>
+            {mode !== 'recover' && (
+              <div role="tablist" className="mb-5 grid grid-cols-2 rounded-full bg-bg2 p-1 text-sm">
+                {(['signup', 'login'] as const).map((m) => (
+                  <button
+                    key={m}
+                    role="tab"
+                    aria-selected={mode === m}
+                    onClick={() => switchTo(m)}
+                    className={`rounded-full py-2 font-semibold transition-colors ${mode === m ? 'bg-paper shadow' : 'text-muted'}`}
+                  >
+                    {m === 'signup' ? 'Sign up' : 'Log in'}
+                  </button>
+                ))}
+              </div>
+            )}
+            {mode === 'recover' && (
+              <div className="mb-4">
+                <h2 className="font-semibold">Forgot your password?</h2>
+                <p className="text-sm text-muted">Your recovery key sets a new one and opens your diaries again.</p>
+              </div>
+            )}
 
-        <form onSubmit={submit} className="space-y-3">
-          {mode === 'signup' && (
-            <label className="block text-sm">
-              <span className="mb-1 block font-semibold">Your name</span>
-              <input className="field" value={name} onChange={(e) => setName(e.target.value)} autoComplete="nickname" maxLength={80} />
-            </label>
-          )}
-          <label className="block text-sm">
-            <span className="mb-1 block font-semibold">Email</span>
-            <input className="field" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
-          </label>
-          <label className="block text-sm">
-            <span className="mb-1 block font-semibold">Password</span>
-            <input
-              className="field"
-              type="password"
-              required
-              minLength={mode === 'signup' ? 8 : undefined}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-            />
-            {mode === 'signup' && <span className="mt-1 block text-xs text-muted">At least 8 characters</span>}
-          </label>
-          {error && (
-            <p role="alert" className="rounded-xl bg-bg2 px-3 py-2 text-sm">
-              {error}
+            <form onSubmit={submit} className="space-y-3">
+              {mode === 'signup' && (
+                <label className="block text-sm">
+                  <span className="mb-1 block font-semibold">Your name</span>
+                  <input className="field" value={name} onChange={(e) => setName(e.target.value)} autoComplete="nickname" maxLength={80} />
+                  <span className="mt-1 block text-xs text-muted">Friends you share with see this name</span>
+                </label>
+              )}
+              <label className="block text-sm">
+                <span className="mb-1 block font-semibold">Email</span>
+                <input className="field" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+              </label>
+              {mode === 'recover' && (
+                <label className="block text-sm">
+                  <span className="mb-1 block font-semibold">Recovery key</span>
+                  <input
+                    className="field font-mono tracking-wider"
+                    required
+                    placeholder="XXXX-XXXX-XXXX-XXXX-…"
+                    value={recovery}
+                    onChange={(e) => setRecovery(e.target.value)}
+                    autoComplete="off"
+                    spellCheck={false}
+                  />
+                </label>
+              )}
+              <label className="block text-sm">
+                <span className="mb-1 block font-semibold">{mode === 'recover' ? 'New password' : 'Password'}</span>
+                <input
+                  className="field"
+                  type="password"
+                  required
+                  minLength={mode === 'login' ? undefined : 8}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                />
+                {mode !== 'login' && <span className="mt-1 block text-xs text-muted">At least 8 characters</span>}
+              </label>
+              {error && (
+                <p role="alert" className="rounded-xl bg-bg2 px-3 py-2 text-sm">
+                  {error}
+                </p>
+              )}
+              <button className="btn btn-primary w-full" disabled={!!busy}>
+                {busy ?? (mode === 'signup' ? 'Create my diary' : mode === 'login' ? 'Open my diary' : 'Set new password')}
+              </button>
+            </form>
+            <p className="mt-4 text-center text-sm">
+              {mode === 'login' && (
+                <button className="text-accent underline" onClick={() => switchTo('recover')}>
+                  Forgot your password?
+                </button>
+              )}
+              {mode === 'recover' && (
+                <button className="text-accent underline" onClick={() => switchTo('login')}>
+                  Back to log in
+                </button>
+              )}
             </p>
-          )}
-          <button className="btn btn-primary w-full" disabled={busy}>
-            {busy ? '…' : mode === 'signup' ? 'Create my diary' : 'Open my diary'}
-          </button>
-        </form>
+          </>
+        )}
       </div>
     </div>
   )

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { BookCover } from '../components/BookCover'
-import { ApiError, LOCKED, type ThemeId } from '../lib/api'
+import { ApiError, LOCKED, type Book, type ThemeId } from '../lib/api'
 import { useBooks, useCreateBook, useDeleteBook, useMe } from '../lib/hooks'
 import { usePrefs } from '../store/prefs'
 import { getTheme, THEME_LIST } from '../themes'
@@ -24,6 +24,8 @@ export function Library() {
   const del = useDeleteBook()
 
   const name = me.data?.display_name
+  const own = books.data?.filter((b) => b.role === 'owner') ?? []
+  const shared = books.data?.filter((b) => b.role !== 'owner') ?? []
   const deleteError =
     del.error instanceof ApiError && del.error.status === LOCKED
       ? 'Open this diary with its code first, then you can delete it.'
@@ -41,7 +43,7 @@ export function Library() {
       {books.isError && <p>Couldn’t load your diaries. {books.error.message}</p>}
 
       <ul className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-        {books.data?.map((b) => (
+        {own.map((b) => (
           <li key={b.id} className="group relative rise">
             <Link to={`/books/${b.id}`} className="block transition-transform hover:-translate-y-1 focus-visible:-translate-y-1">
               <BookCover theme={getTheme(b.theme)} night={night} title={b.title} size="sm" locked={b.locked} />
@@ -52,6 +54,7 @@ export function Library() {
                 <p className="text-xs text-muted">
                   {getTheme(b.theme).name} · {b.page_count} {b.page_count === 1 ? 'page' : 'pages'}
                   {b.locked ? ' · Locked' : ''}
+                  {b.shared ? ' · Shared' : ''}
                 </p>
               </div>
               {confirmDelete === b.id ? (
@@ -102,8 +105,36 @@ export function Library() {
           )}
         </li>
       </ul>
+
+      {shared.length > 0 && (
+        <section className="mt-14" aria-labelledby="shared-heading">
+          <h2 id="shared-heading" className="font-hand text-3xl">
+            Shared with you
+          </h2>
+          <p className="mt-1 mb-6 text-sm text-muted">Diaries and pages friends opened up for you.</p>
+          <ul className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+            {shared.map((b) => (
+              <li key={b.id} className="rise">
+                <Link to={`/books/${b.id}`} className="block transition-transform hover:-translate-y-1 focus-visible:-translate-y-1">
+                  <BookCover theme={getTheme(b.theme)} night={night} title={b.title} size="sm" />
+                </Link>
+                <div className="mt-2 px-1">
+                  <p className="truncate font-semibold">{b.title}</p>
+                  <p className="text-xs text-muted">{sharedLabel(b)}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   )
+}
+
+function sharedLabel(b: Book): string {
+  const from = `From ${b.owner_name ?? 'a friend'}`
+  if (b.role === null) return `${from} · ${b.page_count} ${b.page_count === 1 ? 'page' : 'pages'} shared`
+  return `${from} · ${b.role === 'write' ? 'Can write' : 'Read only'}`
 }
 
 function NewBookForm({ onDone }: { onDone: () => void }) {

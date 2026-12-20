@@ -19,7 +19,8 @@ function useNow(enabled: boolean) {
 /** Date and time bar at the top of every page. */
 export function DateTimeBar({ page }: { page: Page }) {
   const date = parseLocalDate(page.entry_date)
-  const written = page.snapshot_at ? new Date(page.snapshot_at) : null
+  // Live edits update updated_at; snapshots alone used to (before Milestone 3).
+  const written = page.last_seq > 0 || page.snapshot_at ? new Date(page.updated_at) : null
   const now = useNow(!written)
   const time = written ?? now
 

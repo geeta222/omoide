@@ -483,3 +483,45 @@ body {
     transition-duration: 0.001ms !important;
   }
 }
+
+/* ---------- writing together (Milestone 3) ---------- */
+
+/* A friend's cursor: a thin line in their colour, with their name above it. */
+.friend-caret {
+  position: relative;
+  margin-inline: -1px;
+  border-inline-start: 2px solid var(--caret);
+  pointer-events: none;
+  word-break: normal;
+}
+.friend-caret-label {
+  position: absolute;
+  bottom: 100%;
+  left: -2px;
+  padding: 0.05rem 0.4rem;
+  border-radius: 0.4rem 0.4rem 0.4rem 0;
+  background: var(--caret);
+  color: #fff;
+  font-family: var(--font-ui);
+  font-size: 0.65rem;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  user-select: none;
+}
+.friend-selection {
+  background: color-mix(in srgb, var(--caret) 22%, transparent);
+}
+
+/* Each person's writing, once a page has more than one author. */
+.paper.show-authors .by-author {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--author) 55%, transparent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.18em;
+}
+
+/* "Rahul is here" */
+.presence {
+  border: 1px solid var(--c-border);
+}

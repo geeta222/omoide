@@ -1,0 +1,161 @@
+import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test'
+
+/**
+ * Milestone 3 + 4, in real browsers:
+ * - two people edit the same page live, with "X is here";
+ * - read only really is read only;
+ * - removing a friend locks them out instantly;
+ * - writing offline syncs when the connection comes back;
+ * - the server only ever stores ciphertext.
+ */
+
+const PASSWORD = 'sakura-pass-1'
+let n = 0
+
+async function person(browser: Browser, name: string): Promise<{ ctx: BrowserContext; page: Page; email: string }> {
+  const ctx = await browser.newContext()
+  const page = await ctx.newPage()
+  const email = `${name.toLowerCase()}-${Date.now()}-${n++}@example.com`
+  await page.goto('/')
+  await page.getByLabel('Your name').fill(name)
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Password').fill(PASSWORD)
+  await page.getByRole('button', { name: 'Create my diary' }).click()
+  // Keys are made in the browser; the recovery key is shown once.
+  await expect(page.getByTestId('recovery-key')).toHaveText(/^([0-9A-Z]{4}-){7}[0-9A-Z]{4}$/, { timeout: 30_000 })
+  await page.getByLabel('I saved my recovery key somewhere safe.').check()
+  await page.getByRole('button', { name: 'Open my diary' }).click()
+  return { ctx, page, email }
+}
+
+async function openBook(page: Page, title = 'My Diary') {
+  await page.getByRole('button', { name: `Open ${title}` }).click()
+  await expect(page.locator('.diary-text').first()).toBeVisible()
+}
+
+/** The editable text of the n-th page of the open book. */
+const pageText = (page: Page, i = 0) => page.locator('[data-page-id] .diary-text').nth(i)
+
+async function write(page: Page, text: string, i = 0) {
+  const editor = pageText(page, i)
+  await editor.click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(text, { delay: 15 })
+}
+
+async function invite(owner: Page, opts: { access: 'Read only' | 'Read + write'; onlyPage?: boolean }) {
+  await owner.getByRole('button', { name: 'Share', exact: true }).click()
+  if (opts.onlyPage) await owner.getByRole('radio', { name: /Only page/ }).click()
+  await owner.getByRole('radio', { name: opts.access }).click()
+  await owner.getByRole('button', { name: 'Make invite link' }).click()
+  const link = await owner.getByLabel('Invite link').inputValue()
+  await owner.keyboard.press('Escape')
+  expect(link).toMatch(/\/invite\/[\w-]+#k=/) // the key's secret rides in the #fragment
+  return link
+}
+
+async function accept(friend: Page, link: string) {
+  await friend.goto(link)
+  await friend.getByRole('button', { name: 'Open the diary' }).click()
+  await expect(friend).toHaveURL(/\/books\//)
+}
+
+function token(page: Page) {
+  return page.evaluate(() => JSON.parse(localStorage.getItem('omoide-auth')!).state.token as string)
+}
+
+test('two people write on the same page live, and read only is read only', async ({ browser }) => {
+  const aiko = await person(browser, 'Aiko')
+  await aiko.page.getByRole('link', { name: /My Diary/ }).first().click()
+  await openBook(aiko.page)
+
+  // --- Rahul joins with read + write ---
+  const rahul = await person(browser, 'Rahul')
+  await accept(rahul.page, await invite(aiko.page, { access: 'Read + write' }))
+  await openBook(rahul.page)
+
+  await write(aiko.page, 'Hello from Aiko. ')
+  await expect(pageText(rahul.page)).toContainText('Hello from Aiko.')
+  await write(rahul.page, 'Hi Aiko, Rahul here.')
+  await expect(pageText(aiko.page)).toContainText('Hi Aiko, Rahul here.')
+
+  // "Rahul is here", and his writing is marked with his name.
+  await expect(aiko.page.getByText('Rahul is here')).toBeVisible()
+  await expect(aiko.page.locator('[data-author-name="Rahul"]').first()).toBeVisible()
+  await expect(aiko.page.locator('.paper.show-authors').first()).toBeVisible()
+
+  // --- Mei joins read only ---
+  const mei = await person(browser, 'Mei')
+  await accept(mei.page, await invite(aiko.page, { access: 'Read only' }))
+  await openBook(mei.page)
+  await expect(pageText(mei.page)).toContainText('Rahul here.')
+  await expect(pageText(mei.page)).toHaveAttribute('contenteditable', 'false')
+  await pageText(mei.page).click()
+  await mei.page.keyboard.type('Mei was not allowed to write this')
+  await write(aiko.page, ' Still mine.')
+  await expect(pageText(mei.page)).toContainText('Still mine.')
+  await expect(pageText(aiko.page)).not.toContainText('not allowed')
+
+  // --- the server only ever saw ciphertext ---
+  const pageId = await pageText(aiko.page).evaluate((el) => el.closest('[data-page-id]')!.getAttribute('data-page-id'))
+  const auth = { Authorization: `Bearer ${await token(aiko.page)}` }
+  const updates = await aiko.page.request.get(`/api/pages/${pageId}/updates?after=0`, { headers: auth })
+  const raw = Buffer.from(await updates.body())
+  expect(raw.length).toBeGreaterThan(0)
+  expect(raw.includes(Buffer.from('Hello from Aiko'))).toBe(false)
+  expect(raw.includes(Buffer.from('Rahul here'))).toBe(false)
+  // Every stored update is sealed: 0xE1 header (12 bytes of seq + length come first).
+  expect(raw[12]).toBe(0xe1)
+
+  // --- removing Rahul locks him out instantly ---
+  await aiko.page.getByRole('button', { name: 'Share', exact: true }).click()
+  const rahulRow = aiko.page.locator('li', { hasText: rahul.email })
+  await rahulRow.getByRole('button', { name: 'Remove' }).click()
+  await rahulRow.getByRole('button', { name: 'Remove' }).click()
+  await expect(rahul.page.getByText(/isn’t shared with you any more|no longer have access/).first()).toBeVisible()
+  // ...and his browser can no longer fetch anything from it.
+  const rahulAuth = { Authorization: `Bearer ${await token(rahul.page)}` }
+  expect((await rahul.page.request.get(`/api/pages/${pageId}/updates`, { headers: rahulAuth })).status()).toBe(404)
+
+  for (const p of [aiko, rahul, mei]) await p.ctx.close()
+})
+
+test('writing offline syncs when the connection comes back', async ({ browser }) => {
+  const aiko = await person(browser, 'Aiko')
+  await aiko.page.getByRole('link', { name: /My Diary/ }).first().click()
+  await openBook(aiko.page)
+  const rahul = await person(browser, 'Rahul')
+  await accept(rahul.page, await invite(aiko.page, { access: 'Read + write' }))
+  await openBook(rahul.page)
+  await write(aiko.page, 'Online first. ')
+  await expect(pageText(rahul.page)).toContainText('Online first.')
+
+  await rahul.ctx.setOffline(true)
+  await write(rahul.page, 'Written on the train.')
+  await expect(rahul.page.getByText(/Offline · saved on this device|Saved on this device/).first()).toBeVisible()
+  await aiko.page.waitForTimeout(1500)
+  await expect(pageText(aiko.page)).not.toContainText('on the train')
+
+  await rahul.ctx.setOffline(false)
+  await expect(pageText(aiko.page)).toContainText('Written on the train.', { timeout: 30_000 })
+
+  for (const p of [aiko, rahul]) await p.ctx.close()
+})
+
+test('sharing one page shows only that page', async ({ browser }) => {
+  const aiko = await person(browser, 'Aiko')
+  await aiko.page.getByRole('link', { name: /My Diary/ }).first().click()
+  await openBook(aiko.page)
+  await write(aiko.page, 'Private left page.', 0)
+  await write(aiko.page, 'Shared right page.', 1)
+  await pageText(aiko.page, 1).click()
+
+  const rahul = await person(browser, 'Rahul')
+  await accept(rahul.page, await invite(aiko.page, { access: 'Read only', onlyPage: true }))
+  await openBook(rahul.page)
+  await expect(rahul.page.locator('[data-page-id] .diary-text')).toHaveCount(1)
+  await expect(pageText(rahul.page)).toContainText('Shared right page.')
+  await expect(rahul.page.getByText('Private left page.')).toHaveCount(0)
+
+  for (const p of [aiko, rahul]) await p.ctx.close()
+})

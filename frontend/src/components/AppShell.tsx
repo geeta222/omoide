@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useMe } from '../lib/hooks'
+import { setLocalUser } from '../lib/pageDocs'
 import { usePrefs } from '../store/prefs'
 import { QuoteReminder } from './QuoteCard'
 import { SettingsMenu } from './SettingsMenu'
@@ -8,6 +9,11 @@ import { SettingsMenu } from './SettingsMenu'
 export function AppShell({ children }: { children: ReactNode }) {
   const me = useMe()
   const settings = me.data?.settings
+
+  // Your name and colour on your cursor and your writing, as friends see them.
+  useEffect(() => {
+    if (me.data) setLocalUser({ id: me.data.id, name: me.data.display_name || me.data.email.split('@')[0] })
+  }, [me.data])
 
   // The server's copy of night/calm mode wins once it arrives (e.g. set on another device).
   useEffect(() => {

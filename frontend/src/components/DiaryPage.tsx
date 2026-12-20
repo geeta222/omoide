@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useState, type CSSProperties } from 'react'
 import { FONT_FALLBACK, getFont, inkHex, loadFont } from '../lib/fonts'
 import { usePage, usePageDoc } from '../lib/hooks'
+import { colorFor } from '../lib/pageDocs'
 import { useBookUi } from '../store/bookUi'
 import { usePrefs } from '../store/prefs'
 import { DateTimeBar } from './DateTimeBar'
@@ -60,7 +61,8 @@ export const DiaryPage = forwardRef<HTMLDivElement, Props>(function DiaryPage({ 
 
 /** Save state, or a short notice like "This page is full". */
 function PageStatus({ pageId }: { pageId: string }) {
-  const { status, error } = usePageDoc(pageId)
+  const { status, sync, role, local } = usePageDoc(pageId)
+  const authors = useBookUi((s) => s.authors[pageId])
   const notice = useBookUi((s) => (s.notice?.pageId === pageId ? s.notice : null))
   const [, rerender] = useState(0)
   useEffect(() => {
@@ -75,15 +77,30 @@ function PageStatus({ pageId }: { pageId: string }) {
       </span>
     )
   }
+  if (authors?.length) {
+    // Who wrote on this page, in the colours their writing is underlined with.
+    return (
+      <span className="flex flex-wrap items-center gap-x-2" aria-label="Written by">
+        {authors.map((a) => (
+          <span key={a.id} className="inline-flex items-center gap-1">
+            <span className="h-2 w-2 rounded-full" style={{ background: colorFor(a.id) }} aria-hidden />
+            {a.name}
+          </span>
+        ))}
+      </span>
+    )
+  }
+  if (status !== 'ready') return <span />
+  if (role === 'read') return <span>Read only</span>
   const label: Record<string, string> = {
-    dirty: 'Writing…',
     saving: 'Saving…',
     saved: 'Saved',
-    'save-error': 'Not saved yet, retrying…',
+    connecting: local ? 'Saved on this device' : 'Connecting…',
+    offline: local ? 'Offline · saved on this device' : 'Offline · not saved yet',
   }
   return (
-    <span aria-live="polite" title={status === 'save-error' ? error : undefined}>
-      {label[status] ?? ''}
+    <span aria-live="polite" data-sync={sync}>
+      {label[sync]}
     </span>
   )
 }
