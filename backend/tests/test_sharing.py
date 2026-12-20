@@ -161,3 +161,54 @@ def test_a_new_link_never_lowers_access(client):
     client.post(f"/api/invites/{invite(client, aiko, book_id, access='read')}/accept", json={}, headers=rahul)
     shares = client.get(f"/api/books/{book_id}/shares", headers=aiko).json()
     assert [s["access"] for s in shares] == ["write"]
+
+
+def test_cover_and_new_paper_styles(client, auth):
+    """A diary has a cover everyone sees, and pages take the new paper styles."""
+    h = auth
+    book = client.post("/api/books", json={"title": "Starry", "cover": "starry-night"}, headers=h).json()
+    assert book["cover"] == "starry-night"
+    book = client.patch(f"/api/books/{book['id']}", json={"cover": "kitty-wine"}, headers=h).json()
+    assert book["cover"] == "kitty-wine"
+    assert client.patch(f"/api/books/{book['id']}", json={"cover": "made-up"}, headers=h).status_code == 422
+
+    page = client.get(f"/api/books/{book['id']}/pages", headers=h).json()[0]
+    for style in ("grid", "handmade", "kraft", "sakura-frame", "scrapbook"):
+        r = client.patch(f"/api/pages/{page['id']}", json={"paper_style": style}, headers=h)
+        assert r.status_code == 200 and r.json()["paper_style"] == style
+    assert client.patch(f"/api/pages/{page['id']}", json={"paper_style": "wallpaper"}, headers=h).status_code == 422
+
+
+def test_backdrop_is_a_personal_setting(client, auth):
+    h = auth
+    assert client.get("/api/me", headers=h).json()["settings"]["backdrop"] == "theme"
+    s = client.patch("/api/me/settings", json={"backdrop": "ocean", "backdrop_soften": 40}, headers=h).json()
+    assert (s["backdrop"], s["backdrop_soften"]) == ("ocean", 40)
+    assert client.patch("/api/me/settings", json={"backdrop_soften": 95}, headers=h).status_code == 422
+    assert client.patch("/api/me/settings", json={"backdrop": "../../etc"}, headers=h).status_code == 422
+
+
+def test_old_database_gets_the_new_columns(tmp_path):
+    """add_missing_columns adds NOT NULL text columns with a quoted default."""
+    from sqlalchemy import create_engine, inspect, text
+
+    from app.db import add_missing_columns
+    from app.models import Base
+
+    engine = create_engine(f"sqlite:///{tmp_path / 'old.db'}")
+    Base.metadata.create_all(engine)
+    with engine.begin() as conn:
+        conn.exec_driver_sql('ALTER TABLE books DROP COLUMN "cover"')
+        conn.exec_driver_sql(
+            "INSERT INTO users (id, email, password_hash, created_at) VALUES ('u1', 'a@b.c', 'x', '2026-01-01')"
+        )
+    add_missing_columns(engine)
+    assert "cover" in {c["name"] for c in inspect(engine).get_columns("books")}
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO books (id, owner_id, title, theme, created_at) "
+                "VALUES ('b1', 'u1', 't', 'sakura', '2026-01-01')"
+            )
+        )
+        assert conn.execute(text("SELECT cover FROM books")).scalar() == "theme"

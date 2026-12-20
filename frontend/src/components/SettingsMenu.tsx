@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useMe, useUpdateSettings } from '../lib/hooks'
 import { forgetKeys, useKeys } from '../lib/keys'
+import { forgetOwnBackdrop } from '../lib/ownBackdrop'
 import { dropAll, flushAll } from '../lib/pageDocs'
 import { useAuth } from '../store/auth'
 import { useBookUi } from '../store/bookUi'
@@ -59,6 +60,7 @@ export function SettingsMenu() {
     await flushAll()
     await dropAll(true)
     await forgetKeys()
+    await forgetOwnBackdrop()
     useLocks.setState({ tokens: {} })
     sessionStorage.removeItem('omoide-key-skip')
     logout()

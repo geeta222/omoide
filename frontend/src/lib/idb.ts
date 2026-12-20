@@ -4,12 +4,13 @@
  * Stores:
  *   keys   your private key, per account (a CryptoKey: IndexedDB can hold it as-is)
  *   sync   per page: the last update number we have, and edits not yet confirmed by the server
+ *   local  things kept only on this device (your own background picture)
  *
  * The page text itself lives in y-indexeddb's own databases (one per page).
  */
 
 const DB_NAME = 'omoide'
-const STORES = ['keys', 'sync'] as const
+const STORES = ['keys', 'sync', 'local'] as const
 type Store = (typeof STORES)[number]
 
 let dbPromise: Promise<IDBDatabase> | null = null
@@ -17,7 +18,7 @@ let dbPromise: Promise<IDBDatabase> | null = null
 function db(): Promise<IDBDatabase> {
   if (!dbPromise) {
     dbPromise = new Promise((resolve, reject) => {
-      const req = indexedDB.open(DB_NAME, 1)
+      const req = indexedDB.open(DB_NAME, 2)
       req.onupgradeneeded = () => {
         for (const s of STORES) if (!req.result.objectStoreNames.contains(s)) req.result.createObjectStore(s)
       }

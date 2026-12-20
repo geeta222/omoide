@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FontId, Page } from '../lib/api'
-import { FONT_FALLBACK, FONTS, getFont, inkHex, INKS, loadFont, PAPERS } from '../lib/fonts'
+import { FONT_FALLBACK, FONTS, getFont, inkHex, INKS, loadFont } from '../lib/fonts'
 import { useUpdatePage } from '../lib/hooks'
 import { useBookUi } from '../store/bookUi'
 import { usePrefs } from '../store/prefs'
+import { PaperPicker } from './PaperPicker'
 
 /** Font, ink and paper for the active page. Hovering a font previews it live on the page. */
 export function StylePanel({ bookId, page }: { bookId: string; page: Page | undefined }) {
@@ -125,24 +126,7 @@ export function StylePanel({ bookId, page }: { bookId: string; page: Page | unde
       </div>
 
       {/* paper */}
-      <div role="radiogroup" aria-label="Paper style" className="flex items-center gap-1.5">
-        {PAPERS.map((p) => (
-          <button
-            key={p.id}
-            role="radio"
-            aria-checked={page.paper_style === p.id}
-            title={`${p.label} paper`}
-            onClick={() => update.mutate({ id: page.id, paper_style: p.id })}
-            className={`paper-${p.id} h-8 overflow-hidden rounded-lg border-2 px-2 text-xs ${
-              page.paper_style === p.id ? 'border-accent' : 'border-border'
-            }`}
-          >
-            <span className="paper-body block h-full bg-paper px-1 leading-7 text-muted [--line-h:0.45rem]">
-              {p.label}
-            </span>
-          </button>
-        ))}
-      </div>
+      <PaperPicker bookId={bookId} page={page} />
     </div>
   )
 }

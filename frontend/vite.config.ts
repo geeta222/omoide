@@ -37,6 +37,14 @@ export default defineConfig({
         // The API (and its WebSocket) is never cached by the service worker.
         navigateFallbackDenylist: [/^\/api\//],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
+        // Cover and background pictures download only when used, then work offline too.
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.pathname.startsWith('/art/') && /\.(jpe?g|webp)$/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: { cacheName: 'omoide-art', expiration: { maxEntries: 40 } },
+          },
+        ],
       },
     }),
   ],

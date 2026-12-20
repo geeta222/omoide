@@ -18,7 +18,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   // The server's copy of night/calm mode wins once it arrives (e.g. set on another device).
   useEffect(() => {
     if (!settings) return
-    usePrefs.setState({ nightMode: settings.night_mode, calmMode: settings.calm_mode })
+    usePrefs.setState({
+      nightMode: settings.night_mode,
+      calmMode: settings.calm_mode,
+      backdrop: settings.backdrop ?? 'theme',
+      backdropSoften: settings.backdrop_soften ?? 25,
+    })
   }, [settings])
 
   return (

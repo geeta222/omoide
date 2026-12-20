@@ -7,13 +7,42 @@ export const API_BASE: string = import.meta.env.VITE_API_URL ?? ''
 export type ThemeId = 'sakura' | 'autumn'
 export type FontId = 'caveat' | 'dancing-script' | 'homemade-apple' | 'indie-flower'
 export type InkColor = 'black' | 'blue' | 'brown' | 'pink'
-export type PaperStyle = 'lined' | 'plain' | 'dotted'
+export type PaperStyle = 'lined' | 'plain' | 'dotted' | 'grid' | 'handmade' | 'kraft' | 'sakura-frame' | 'scrapbook'
+export type CoverId =
+  | 'theme'
+  | 'kitty-stripes'
+  | 'kitty-wine'
+  | 'starry-night'
+  | 'cherry-pixel'
+  | 'pink-tiles'
+  | 'clover'
+  | 'meadow'
+  | 'ocean'
+  | 'denim'
+  | 'gingham'
+export type BackdropId =
+  | 'theme'
+  | 'starry-night'
+  | 'cherry-pixel'
+  | 'scrapbook-desk'
+  | 'ocean'
+  | 'sketch-stars'
+  | 'sunshine'
+  | 'clover-picnic'
+  | 'meadow'
+  | 'pink-tiles'
+  | 'clips-and-stars'
+  | 'own'
 
 export interface Settings {
   timezone: string
   reminder_time: string | null // "HH:MM:SS"
   night_mode: boolean
   calm_mode: boolean
+  /** The picture behind the book while writing (yours only). */
+  backdrop: BackdropId
+  /** How much the picture is softened, 0 to 80. */
+  backdrop_soften: number
 }
 
 export interface Me {
@@ -32,6 +61,7 @@ export interface Book {
   id: string
   title: string
   theme: ThemeId
+  cover: CoverId
   created_at: string
   page_count: number
   locked: boolean
@@ -105,6 +135,7 @@ export interface InvitePreview {
   page_number: number | null
   book_title: string
   theme: ThemeId
+  cover: CoverId
   owner_name: string | null
   access: Access
   expires_at: string

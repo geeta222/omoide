@@ -1,7 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Backdrop, useBackdropImage } from '../components/Backdrop'
 import { BookCover } from '../components/BookCover'
+import { DecoratePanel } from '../components/DecoratePanel'
 import { DiarySettings } from '../components/DiarySettings'
 import { Dustbin } from '../components/Dustbin'
 import { LaserTool } from '../components/LaserTool'
@@ -106,6 +108,7 @@ export function BookRoute() {
   const list = pages.data ?? []
   const pageIds = list.map((p) => p.id)
   const owner = book.data?.role === 'owner'
+  const backdrop = useBackdropImage()
   // Owner, or write access to the whole book: may add pages. (A page share is just that page.)
   const canWriteBook = owner || book.data?.role === 'write'
   const keyStatus = useKeys((s) => s.status)
@@ -357,6 +360,11 @@ export function BookRoute() {
     const swung = phase !== 'closed'
     return (
       <div className="flex flex-col items-center gap-5 px-4 pt-4 pb-12">
+        {backdrop.image && (
+          <div className="fixed inset-0 -z-10">
+            <Backdrop image={backdrop.image} pixel={backdrop.pixel} />
+          </div>
+        )}
         <button
           onClick={() => unlocked && open()}
           aria-label={unlocked ? `Open ${book.data.title}` : `${book.data.title} is locked`}
@@ -365,7 +373,7 @@ export function BookRoute() {
         >
           <div className="cover-first-page" />
           <div className={`cover-swing relative ${swung ? 'is-open' : ''}`}>
-            <BookCover theme={theme} night={night} title={book.data.title} locked={book.data.locked && !unlocked} />
+            <BookCover theme={theme} cover={book.data.cover} night={night} title={book.data.title} locked={book.data.locked && !unlocked} />
           </div>
         </button>
 
@@ -379,6 +387,7 @@ export function BookRoute() {
           <button className="btn btn-ghost" onClick={() => navigate('/')}>
             Back to shelf
           </button>
+          <DecoratePanel book={book.data} up />
           {owner && <ThemeSwitch value={book.data.theme} onChange={(t) => updateBook.mutate({ theme: t })} />}
           {owner && <DiarySettings book={book.data} />}
           <SharePanel book={book.data} page={undefined} pageNumber={undefined} onRemoved={() => setUpkeepRun((n) => n + 1)} />
@@ -398,7 +407,10 @@ export function BookRoute() {
   const pageNumber = activePage ? list.indexOf(activePage) + 1 : undefined
 
   return (
-    <div className="fixed inset-0 z-20 flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+    <div
+      className={`fixed inset-0 z-20 flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] ${backdrop.image ? 'has-backdrop' : ''}`}
+    >
+      <Backdrop image={backdrop.image} pixel={backdrop.pixel} />
       <header className="bars-in relative z-30 flex flex-wrap items-center justify-between gap-2 px-3 py-2">
         <div className="flex min-w-0 items-center gap-2">
           <button className="btn btn-ghost" onClick={close}>
@@ -414,6 +426,7 @@ export function BookRoute() {
         </div>
         {activePage && activePage.role !== 'read' && <StylePanel bookId={bookId} page={activePage} />}
         <div className="flex items-center gap-2">
+          <DecoratePanel book={book.data} />
           {owner && <ThemeSwitch value={book.data.theme} onChange={(t) => updateBook.mutate({ theme: t })} />}
           <SharePanel
             book={book.data}

@@ -15,7 +15,8 @@ A diary that looks and feels like a real book: themes with falling petals, handw
 - **Sakura** (falling petals) and **Autumn** (falling maple leaves) themes, each with a **night mode**.
 - **Calm mode** turns off all motion. It also switches on automatically when the OS is set to reduce motion.
 - Handwriting fonts: Caveat, Dancing Script, Homemade Apple and Indie Flower. Hover a font to preview it on your page.
-- Ink colors (black, blue, brown, pink) and paper (lined, plain, dotted), per page.
+- Ink colors (black, blue, brown, pink) and **eight papers** per page: lined, plain, dotted, grid, handmade, kraft, a **sakura frame** with binder rings, and **scrapbook** with a denim star and a gold clip.
+- A **cover collection** (kitties, Starry Night, pixel blossom, pink tiles, meadow, sea, denim, gingham, and more) and a **background picture** of your choice behind the book, with a "Soften" slider. You can also use your own photo, kept on your device only.
 - A date and time bar on every page.
 - The writing editor (TipTap). Each page is a **Yjs document** and **autosaves** with no Save button.
 - A daily quote reminder at a time you choose.

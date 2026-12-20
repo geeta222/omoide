@@ -81,7 +81,7 @@ def list_books(user: User = Depends(current_user), db: Session = Depends(get_db)
 
 @router.post("", response_model=BookOut, status_code=status.HTTP_201_CREATED)
 def create_book(body: BookIn, user: User = Depends(current_user), db: Session = Depends(get_db)) -> BookOut:
-    book = Book(owner_id=user.id, title=body.title.strip(), theme=body.theme)
+    book = Book(owner_id=user.id, title=body.title.strip(), theme=body.theme, cover=body.cover)
     if body.code:
         book.lock_hash = hash_password(body.code)
     if body.owner_key:
@@ -101,7 +101,7 @@ def read_book(book_id: uuid.UUID, user: User = Depends(current_user), db: Sessio
 def update_book(
     book_id: uuid.UUID, body: BookPatch, user: User = Depends(current_user), db: Session = Depends(get_db)
 ) -> BookOut:
-    """Rename a diary or change its theme. Works while locked: both show on the shelf anyway."""
+    """Rename a diary, or change its theme or cover. Works while locked: all show on the shelf anyway."""
     book = get_book(db, book_id, user, need="owner")
     for field, value in body.model_dump(exclude_unset=True, exclude_none=True).items():
         setattr(book, field, value.strip() if isinstance(value, str) and field == "title" else value)

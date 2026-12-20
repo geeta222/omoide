@@ -59,6 +59,8 @@ def add_missing_columns(engine) -> None:
                     default = col.server_default.arg
                     if col_type.upper() == "BOOLEAN" and engine.dialect.name == "postgresql":
                         default = "false" if str(default) in ("0", "false") else "true"
+                    elif not str(default).lstrip("-").isdigit():
+                        default = "'" + str(default).replace("'", "''") + "'"  # a text default needs quotes
                     conn.exec_driver_sql(
                         f'ALTER TABLE "{table.name}" ADD COLUMN "{col.name}" {col_type} NOT NULL DEFAULT {default}'
                     )

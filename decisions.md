@@ -230,3 +230,31 @@ The server refuses (409) unless the new snapshot covers the latest update (`cove
 - **Friends' messages are checked** (hex colour only, numbers in range, a small number of points) before drawing, since they come from another browser.
 - Calm mode draws the line without the glow.
 - **Cursor and laser moves no longer re-render the page around the editor.** Before, every awareness message from a friend refreshed the page's status. Now only friends arriving, leaving or renaming do, which matters at 25 messages a second.
+
+## Extra: covers, paper and backgrounds
+
+### Three kinds of decoration, each owned by the right person
+**What:**
+- **Cover** (`books.cover`): picked by the owner from a collection. Everyone sees it on their shelf.
+- **Paper** (`pages.paper_style`): per page, by anyone who can write on it, as before. Five styles were added (grid, handmade, kraft, sakura frame, scrapbook), plus "Use on every page".
+- **Background** (`user_settings.backdrop` + `backdrop_soften`): personal. Each person picks what's behind the book while they write, so a friend writing in my diary keeps their own background.
+**Why split this way:** A cover is part of the diary, like its title. A background is part of your room, not the book.
+
+### The pictures
+**What:** The pictures in `images used/` were copied into `frontend/public/art/` with clear names:
+- **Covers:** the two kitty images.
+- **Backgrounds:** the nine background images, plus the grid notebook page idea.
+Several backgrounds double as covers, cropped with a focal point per cover. The sticker inspiration images are kept for Milestone 2.
+- Picture covers put the title on a small paper label, so it reads on any picture.
+- Pixel art (the cherry tree) uses `image-rendering: pixelated`, so it stays crisp when stretched.
+- Pictures aren't precached by the service worker. They are cached the first time they're shown (CacheFirst), so they work offline without making the first visit download everything.
+
+### Paper styles are drawn, not stretched photos
+**What:** The sakura frame (flower border + binder rings) and scrapbook (denim star + gold clip) were redrawn from the two page ideas as small SVGs. CSS places them: the border uses `border-image`, and the rings and clip are positioned on the spine or outer edge of each page. Handmade and kraft use an SVG noise texture.
+**Why:** The page ideas are about 370px per page. Stretched to a 700px page they'd look blurry, and the dot grid would stop lining up. SVGs are sharp at every size, tiny, and precached. Decorations only add padding, and the "page is full" measuring reads the live page, so it keeps working.
+
+### "Soften" and your own picture
+**What:** A slider (0 to 80%) blurs the background and lays the theme colour over it, so the page and buttons stand out. Over a picture, the top and bottom bars get a frosted strip.
+"Your own picture" is resized in the browser (at most 2400px, re-encoded as JPEG, which also drops location data). It is stored only in this device's IndexedDB and deleted on sign-out.
+**Why local only:** There's no picture storage until Milestone 2, and a personal photo shouldn't go to the server just to be a background. On another device, "own" without a picture simply shows the theme colours.
+**Note:** The old-database helper now quotes text defaults (`DEFAULT 'theme'`). Without the quotes, adding the new columns to an existing database would have failed.

@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import type { ThemeId } from '../lib/api'
+import type { BackdropId, ThemeId } from '../lib/api'
 import { DEFAULT_LASER_COLOR, isLaserColor } from '../lib/laser'
 
 interface PrefsState {
@@ -10,10 +10,14 @@ interface PrefsState {
   calmMode: boolean
   /** The laser pen's colour (a hex colour). */
   laserColor: string
+  /** The picture behind the book (synced from your account settings). */
+  backdrop: BackdropId
+  backdropSoften: number
   setTheme: (themeId: ThemeId) => void
   setNightMode: (on: boolean) => void
   setCalmMode: (on: boolean) => void
   setLaserColor: (color: string) => void
+  setBackdrop: (backdrop: BackdropId, soften?: number) => void
 }
 
 // A local copy of the look, so the first paint is already in the right theme.
@@ -25,9 +29,12 @@ export const usePrefs = create<PrefsState>()(
       nightMode: false,
       calmMode: false,
       laserColor: DEFAULT_LASER_COLOR,
+      backdrop: 'theme',
+      backdropSoften: 25,
       setTheme: (themeId) => set({ themeId }),
       setNightMode: (nightMode) => set({ nightMode }),
       setCalmMode: (calmMode) => set({ calmMode }),
+      setBackdrop: (backdrop, soften) => set((s) => ({ backdrop, backdropSoften: soften ?? s.backdropSoften })),
       setLaserColor: (color) => isLaserColor(color) && set({ laserColor: color.toLowerCase() }),
     }),
     { name: 'omoide-prefs' },

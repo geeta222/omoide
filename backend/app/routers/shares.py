@@ -221,6 +221,7 @@ def preview_invite(token: str, user: User = Depends(current_user), db: Session =
         page_number=_page_number(db, invite.page_id),
         book_title=book.title,
         theme=book.theme,
+        cover=book.cover,
         owner_name=book.owner.display_name or "A friend",
         access=invite.access,  # type: ignore[arg-type]
         expires_at=invite.expires_at,

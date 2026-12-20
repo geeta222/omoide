@@ -7,6 +7,7 @@ import {
   api,
   type Access,
   type Book,
+  type CoverId,
   type Invite,
   type InvitePreview,
   type Me,
@@ -46,6 +47,9 @@ export function useUpdateSettings() {
       const prefs = usePrefs.getState()
       if (patch.night_mode !== undefined) prefs.setNightMode(patch.night_mode)
       if (patch.calm_mode !== undefined) prefs.setCalmMode(patch.calm_mode)
+      if (patch.backdrop !== undefined || patch.backdrop_soften !== undefined) {
+        prefs.setBackdrop(patch.backdrop ?? prefs.backdrop, patch.backdrop_soften)
+      }
     },
     onSuccess: (settings) => qc.setQueryData<Me>(keys.me, (me) => (me ? { ...me, settings } : me)),
   })
@@ -64,7 +68,7 @@ export function useCreateBook() {
   const qc = useQueryClient()
   return useMutation({
     // New diaries start encrypted: the book key is made here and locked with your public key.
-    mutationFn: async (body: { title: string; theme: ThemeId; code?: string }) =>
+    mutationFn: async (body: { title: string; theme: ThemeId; cover?: CoverId; code?: string }) =>
       api<Book>('/books', { method: 'POST', json: { ...body, owner_key: await newBookKey() } }),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.books }),
   })
@@ -73,7 +77,7 @@ export function useCreateBook() {
 export function useUpdateBook(id: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (patch: Partial<Pick<Book, 'title' | 'theme'>>) =>
+    mutationFn: (patch: Partial<Pick<Book, 'title' | 'theme' | 'cover'>>) =>
       api<Book>(`/books/${id}`, { method: 'PATCH', json: patch }),
     onSuccess: (book) => {
       qc.setQueryData(keys.book(id), book)

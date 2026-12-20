@@ -43,7 +43,7 @@ export function InviteRoute() {
 
   return (
     <div className="mx-auto flex max-w-md flex-col items-center gap-5 px-4 pt-6 pb-16 text-center">
-      <BookCover theme={getTheme(p.theme)} night={night} title={p.book_title} size="sm" className="w-44" />
+      <BookCover theme={getTheme(p.theme)} cover={p.cover} night={night} title={p.book_title} size="sm" className="w-44" />
       <div>
         <h1 className="font-hand text-4xl">{p.owner_name} shared a diary with you</h1>
         <p className="mt-2 text-muted">

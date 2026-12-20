@@ -49,6 +49,8 @@ create table public.settings (
   reminder_time  time,                      -- null = quote reminders off
   night_mode     boolean not null default false,
   calm_mode      boolean not null default false,
+  backdrop       text not null default 'theme',    -- picture behind the book; 'own' = kept on that device only
+  backdrop_soften integer not null default 25,     -- 0..80: blur + veil over the picture
   key_backup     text                       -- your private key, locked with your recovery key
 );
 
@@ -61,6 +63,7 @@ create table public.books (
   owner_id    uuid not null references public.profiles(id) on delete cascade,
   title       text not null default 'My Diary',
   theme       text not null default 'sakura',   -- sakura, autumn, rainy, winter, ocean, vintage
+  cover       text not null default 'theme',    -- from the cover collection (frontend/src/lib/decor.ts)
   owner_key   text,                             -- book key, locked with owner's public key (Milestone 4)
   created_at  timestamptz not null default now()
 );
@@ -78,7 +81,7 @@ create table public.pages (
   entry_date   date not null default current_date,
   font         text not null default 'caveat',
   ink_color    text not null default 'black',
-  paper_style  text not null default 'lined',    -- lined, plain, dotted
+  paper_style  text not null default 'lined',    -- lined, plain, dotted, grid, handmade, kraft, sakura-frame, scrapbook
   page_key     text,                             -- page key, locked with the book key (Milestone 4)
   snapshot     bytea,                            -- whole page (Yjs), encrypted
   snapshot_at  timestamptz,

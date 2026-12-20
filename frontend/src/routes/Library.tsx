@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { BookCover } from '../components/BookCover'
-import { ApiError, LOCKED, type Book, type ThemeId } from '../lib/api'
+import { ApiError, LOCKED, type Book, type CoverId, type ThemeId } from '../lib/api'
+import { COVERS } from '../lib/decor'
 import { useBooks, useCreateBook, useDeleteBook, useMe } from '../lib/hooks'
 import { usePrefs } from '../store/prefs'
 import { getTheme, THEME_LIST } from '../themes'
@@ -46,7 +47,7 @@ export function Library() {
         {own.map((b) => (
           <li key={b.id} className="group relative rise">
             <Link to={`/books/${b.id}`} className="block transition-transform hover:-translate-y-1 focus-visible:-translate-y-1">
-              <BookCover theme={getTheme(b.theme)} night={night} title={b.title} size="sm" locked={b.locked} />
+              <BookCover theme={getTheme(b.theme)} cover={b.cover} night={night} title={b.title} size="sm" locked={b.locked} />
             </Link>
             <div className="mt-2 flex items-start justify-between gap-2 px-1">
               <div className="min-w-0">
@@ -116,7 +117,7 @@ export function Library() {
             {shared.map((b) => (
               <li key={b.id} className="rise">
                 <Link to={`/books/${b.id}`} className="block transition-transform hover:-translate-y-1 focus-visible:-translate-y-1">
-                  <BookCover theme={getTheme(b.theme)} night={night} title={b.title} size="sm" />
+                  <BookCover theme={getTheme(b.theme)} cover={b.cover} night={night} title={b.title} size="sm" />
                 </Link>
                 <div className="mt-2 px-1">
                   <p className="truncate font-semibold">{b.title}</p>
@@ -140,6 +141,8 @@ function sharedLabel(b: Book): string {
 function NewBookForm({ onDone }: { onDone: () => void }) {
   const [title, setTitle] = useState('')
   const [theme, setTheme] = useState<ThemeId>('sakura')
+  const [cover, setCover] = useState<CoverId>('theme')
+  const night = usePrefs((s) => s.nightMode)
   const [code, setCode] = useState('')
   const [error, setError] = useState<string | null>(null)
   const create = useCreateBook()
@@ -148,7 +151,7 @@ function NewBookForm({ onDone }: { onDone: () => void }) {
     e.preventDefault()
     setError(null)
     if (code && code.length < 4) return setError('A lock code needs at least 4 characters.')
-    create.mutate({ title: title.trim() || 'My Diary', theme, code: code || undefined }, { onSuccess: onDone })
+    create.mutate({ title: title.trim() || 'My Diary', theme, cover, code: code || undefined }, { onSuccess: onDone })
   }
 
   return (
@@ -176,6 +179,23 @@ function NewBookForm({ onDone }: { onDone: () => void }) {
             className={`rounded-lg border-2 px-2 py-1.5 text-left ${theme === t.id ? 'border-accent bg-bg2' : 'border-border'}`}
           >
             <span className="font-semibold">{t.name}</span>
+          </button>
+        ))}
+      </div>
+      <span className="font-semibold">Cover</span>
+      <div role="radiogroup" aria-label="Cover" className="-mx-1 flex gap-2 overflow-x-auto px-1 pt-1 pb-2">
+        {COVERS.map((c) => (
+          <button
+            type="button"
+            key={c.id}
+            role="radio"
+            aria-checked={cover === c.id}
+            aria-label={`${c.name} cover`}
+            title={c.name}
+            onClick={() => setCover(c.id)}
+            className={`w-11 shrink-0 rounded-md transition-transform ${cover === c.id ? 'scale-105 ring-2 ring-accent ring-offset-2 ring-offset-paper' : 'opacity-85 hover:opacity-100'}`}
+          >
+            <BookCover theme={getTheme(theme)} cover={c.id} night={night} title="" size="xs" />
           </button>
         ))}
       </div>

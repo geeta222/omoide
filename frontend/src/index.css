@@ -552,3 +552,255 @@ body {
   background: var(--laser);
   box-shadow: 0 0 6px var(--laser), 0 0 2px var(--laser);
 }
+
+/* ---------- cover collection ---------- */
+.book-cover.has-art {
+  color: #3b2a30;
+}
+.book-cover.is-pixel {
+  image-rendering: pixelated;
+}
+/* The title label: a little paper sticker, readable on any picture. */
+.cover-label {
+  background: #fffaf2;
+  border-radius: 6px;
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.25),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+  transform: rotate(-1.5deg);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+/* Denim: a stitched seam around the edge. */
+.cover-stitch {
+  position: absolute;
+  inset: 6% 6% 6% 11%;
+  border: 2px dashed rgba(244, 238, 224, 0.75);
+  border-radius: 6px;
+}
+/* Pictures dim a little at night, like everything else. */
+[data-mode='night'] .book-cover.has-art::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 8, 20, 0.28);
+  pointer-events: none;
+}
+
+/* ---------- more paper styles ---------- */
+.paper-grid .paper-body {
+  background-image:
+    linear-gradient(to right, var(--c-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--c-line) 1px, transparent 1px);
+  background-size: var(--line-h) var(--line-h);
+}
+
+/* Handmade: soft cotton paper with fibres and a warm tone. */
+.paper.paper-handmade {
+  background:
+    url('/art/paper/noise.svg'),
+    radial-gradient(ellipse at 50% 40%, transparent 55%, rgba(120, 90, 50, 0.1)),
+    #fbf4e6;
+}
+[data-mode='night'] .paper.paper-handmade {
+  background:
+    url('/art/paper/noise.svg'),
+    radial-gradient(ellipse at 50% 40%, transparent 55%, rgba(0, 0, 0, 0.25)),
+    #2f2924;
+}
+
+/* Kraft: brown paper with long fibres and faint lines. */
+.paper.paper-kraft {
+  --c-line: rgba(92, 60, 28, 0.22);
+  --c-text: #3a2614;
+  background: url('/art/paper/fibers.svg'), url('/art/paper/noise.svg'), #d6b68a;
+}
+[data-mode='night'] .paper.paper-kraft {
+  --c-line: rgba(255, 220, 170, 0.14);
+  --c-text: #f1dfc6;
+  background: url('/art/paper/fibers.svg'), url('/art/paper/noise.svg'), #4b3a28;
+}
+.paper-kraft .paper-body {
+  background-image: linear-gradient(
+    to bottom,
+    transparent calc(var(--line-h) - 1px),
+    var(--c-line) calc(var(--line-h) - 1px),
+    var(--c-line) var(--line-h)
+  );
+  background-size: 100% var(--line-h);
+}
+.paper.paper-kraft .text-muted {
+  color: color-mix(in srgb, var(--c-text) 65%, transparent);
+}
+
+/* Sakura frame: a flower border all round, dots inside, binder rings down the spine. */
+.paper.paper-sakura-frame {
+  padding: 16px 16px 12px;
+}
+.paper.paper-sakura-frame.is-left {
+  padding-right: 34px;
+}
+.paper.paper-sakura-frame.is-right {
+  padding-left: 34px;
+}
+.paper.paper-sakura-frame::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 12px solid transparent;
+  border-image: url('/art/paper/sakura-border.svg') 14 round;
+  pointer-events: none;
+  z-index: 1;
+}
+[data-mode='night'] .paper.paper-sakura-frame::before {
+  border-image-source: url('/art/paper/sakura-border-night.svg');
+}
+.paper.paper-sakura-frame::after {
+  content: '';
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  width: 30px;
+  background: url('/art/paper/rings.svg') center top / 30px 52px repeat-y;
+  pointer-events: none;
+  z-index: 2;
+}
+.paper.paper-sakura-frame.is-left::after {
+  right: -2px;
+}
+.paper.paper-sakura-frame.is-right::after {
+  left: -2px;
+  transform: scaleX(-1);
+}
+.paper-sakura-frame .paper-body {
+  background-image: radial-gradient(circle, var(--c-line) 1.2px, transparent 1.6px);
+  background-size: 1.1rem 1.1rem;
+  background-position: 0.2rem 0.2rem;
+}
+
+/* Scrapbook: plain paper with a denim star patch and a gold binder clip on the outer edge. */
+.paper.paper-scrapbook {
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.015), rgba(0, 0, 0, 0.04)), #fbfaf7;
+}
+[data-mode='night'] .paper.paper-scrapbook {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.02), rgba(0, 0, 0, 0.1)), #2b2a2e;
+}
+.paper.paper-scrapbook.is-left {
+  padding-left: 2.2rem;
+}
+.paper.paper-scrapbook.is-right {
+  padding-right: 2.2rem;
+}
+.paper.paper-scrapbook::before,
+.paper.paper-scrapbook::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  z-index: 1;
+  background: center / contain no-repeat;
+}
+/* the star, half off the outer top corner */
+.paper.paper-scrapbook::before {
+  top: -14px;
+  width: 64px;
+  height: 64px;
+  background-image: url('/art/paper/denim-star.svg');
+}
+.paper.paper-scrapbook.is-left::before {
+  left: -16px;
+  transform: rotate(-14deg);
+}
+.paper.paper-scrapbook.is-right::before {
+  right: -16px;
+  transform: rotate(12deg);
+}
+/* the clip, gripping the outer edge */
+.paper.paper-scrapbook::after {
+  top: 38%;
+  width: 46px;
+  height: 30px;
+  background-image: url('/art/paper/gold-clip.svg');
+}
+.paper.paper-scrapbook.is-left::after {
+  left: -14px;
+}
+.paper.paper-scrapbook.is-right::after {
+  right: -14px;
+  transform: scaleX(-1);
+}
+
+/* Little previews of each paper in the picker (drawn as a left page). */
+.paper.paper-swatch {
+  height: auto;
+  aspect-ratio: 3 / 4;
+  border-radius: 6px;
+  --line-h: 0.55rem;
+}
+.paper.paper-swatch .paper-body {
+  padding: 0;
+}
+.paper.paper-swatch.paper-sakura-frame.is-left {
+  padding: 6px 12px 6px 6px;
+}
+.paper.paper-swatch.paper-sakura-frame.is-left::before {
+  border-width: 5px;
+}
+.paper.paper-swatch.paper-sakura-frame.is-left::after {
+  top: 5px;
+  bottom: 5px;
+  width: 12px;
+  background-size: 12px 21px;
+}
+.paper.paper-swatch.paper-scrapbook.is-left {
+  padding-left: 0.6rem;
+}
+.paper.paper-swatch.paper-scrapbook.is-left::before {
+  width: 26px;
+  height: 26px;
+  top: -6px;
+  left: -7px;
+}
+.paper.paper-swatch.paper-scrapbook.is-left::after {
+  width: 20px;
+  height: 13px;
+  left: -6px;
+}
+
+/* ---------- the background behind the book ---------- */
+.backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.backdrop-picture {
+  position: absolute;
+  inset: calc(var(--soften-blur) * -3);
+  background: center / cover no-repeat;
+  filter: blur(var(--soften-blur));
+  transition: filter 0.3s ease;
+}
+.backdrop.is-pixel .backdrop-picture {
+  image-rendering: pixelated;
+}
+.backdrop-veil {
+  position: absolute;
+  inset: 0;
+  background: var(--c-bg);
+  opacity: var(--soften-veil);
+  transition: opacity 0.3s ease;
+}
+/* Over a picture, the bars get a frosted strip so their buttons stay readable. */
+.has-backdrop > header,
+.has-backdrop > footer {
+  background: var(--c-surface);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.has-backdrop > header {
+  border-bottom: 1px solid var(--c-border);
+}
+.has-backdrop > footer {
+  border-top: 1px solid var(--c-border);
+}

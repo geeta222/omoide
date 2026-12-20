@@ -7,7 +7,37 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 ThemeId = Literal["sakura", "autumn"]
 FontId = Literal["caveat", "dancing-script", "homemade-apple", "indie-flower"]
 InkColor = Literal["black", "blue", "brown", "pink"]
-PaperStyle = Literal["lined", "plain", "dotted"]
+PaperStyle = Literal["lined", "plain", "dotted", "grid", "handmade", "kraft", "sakura-frame", "scrapbook"]
+# The diary cover. "theme" = drawn in the diary theme's colours; the rest are pictures or fabrics.
+CoverId = Literal[
+    "theme",
+    "kitty-stripes",
+    "kitty-wine",
+    "starry-night",
+    "cherry-pixel",
+    "pink-tiles",
+    "clover",
+    "meadow",
+    "ocean",
+    "denim",
+    "gingham",
+]
+# What's behind the book while you write. "theme" = the theme's colours; "own" = a picture kept
+# only on that device (the server never sees it).
+BackdropId = Literal[
+    "theme",
+    "starry-night",
+    "cherry-pixel",
+    "scrapbook-desk",
+    "ocean",
+    "sketch-stars",
+    "sunshine",
+    "clover-picnic",
+    "meadow",
+    "pink-tiles",
+    "clips-and-stars",
+    "own",
+]
 
 
 class ORM(BaseModel):
@@ -75,6 +105,8 @@ class SettingsOut(ORM):
     reminder_time: time | None
     night_mode: bool
     calm_mode: bool
+    backdrop: str = "theme"
+    backdrop_soften: int = 25
 
 
 class SettingsPatch(BaseModel):
@@ -82,6 +114,9 @@ class SettingsPatch(BaseModel):
     reminder_time: time | None = None
     night_mode: bool | None = None
     calm_mode: bool | None = None
+    backdrop: BackdropId | None = None
+    # How much the background picture is softened (blur + veil) so the page stands out, 0 to 80.
+    backdrop_soften: int | None = Field(default=None, ge=0, le=80)
 
 
 class MeOut(ORM):
@@ -96,6 +131,7 @@ class MeOut(ORM):
 class BookIn(BaseModel):
     title: str = Field(default="My Diary", min_length=1, max_length=120)
     theme: ThemeId = "sakura"
+    cover: CoverId = "theme"
     code: str | None = Field(default=None, min_length=4, max_length=12)
     owner_key: str | None = Field(default=None, max_length=2000)  # Milestone 4: the new book key, locked
 
@@ -103,6 +139,7 @@ class BookIn(BaseModel):
 class BookPatch(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=120)
     theme: ThemeId | None = None
+    cover: CoverId | None = None
 
 
 Access = Literal["read", "write"]
@@ -113,6 +150,7 @@ class BookOut(ORM):
     id: uuid.UUID
     title: str
     theme: str
+    cover: str = "theme"
     created_at: datetime
     page_count: int = 0
     # The lock code applies to you (only owners are asked for it).
@@ -260,6 +298,7 @@ class InvitePreview(BaseModel):
     page_number: int | None
     book_title: str
     theme: str
+    cover: str = "theme"
     owner_name: str | None
     access: Access
     expires_at: datetime

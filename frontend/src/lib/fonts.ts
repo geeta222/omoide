@@ -1,4 +1,4 @@
-import type { FontId, InkColor, PaperStyle } from './api'
+import type { FontId, InkColor } from './api'
 
 export interface FontDef {
   id: FontId
@@ -70,8 +70,3 @@ export function inkHex(id: string, night: boolean): string {
   return night ? ink.night : ink.day
 }
 
-export const PAPERS: { id: PaperStyle; label: string }[] = [
-  { id: 'lined', label: 'Lined' },
-  { id: 'plain', label: 'Plain' },
-  { id: 'dotted', label: 'Dotted' },
-]

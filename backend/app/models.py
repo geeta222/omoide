@@ -80,6 +80,9 @@ class UserSettings(Base):
     reminder_time: Mapped[time | None] = mapped_column(Time)  # null = quote reminders off
     night_mode: Mapped[bool] = mapped_column(Boolean, default=False)
     calm_mode: Mapped[bool] = mapped_column(Boolean, default=False)
+    # The picture behind the book while writing (personal: each reader picks their own).
+    backdrop: Mapped[str] = mapped_column(String(32), default="theme", server_default="theme")
+    backdrop_soften: Mapped[int] = mapped_column(Integer, default=25, server_default="25")
     # The private key, encrypted in the browser with a key derived from the recovery key.
     key_backup: Mapped[str | None] = mapped_column(Text)
 
@@ -93,6 +96,8 @@ class Book(Base):
     owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     title: Mapped[str] = mapped_column(String(120), default="My Diary")
     theme: Mapped[str] = mapped_column(String(32), default="sakura")
+    # The cover everyone sees on the shelf (picked by the owner).
+    cover: Mapped[str] = mapped_column(String(32), default="theme", server_default="theme")
     # The book key, locked with the owner's public key. Null until the owner's browser makes one.
     owner_key: Mapped[str | None] = mapped_column(Text)
     # Goes up each time the book key changes (0 = no key yet).
