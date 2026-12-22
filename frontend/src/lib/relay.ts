@@ -88,6 +88,12 @@ export class PageRelay {
   private persistTimer?: ReturnType<typeof setTimeout>
   private compacting = false
   private hooks: RelayHooks
+  /** The context before the last key change: updates already on their way still use its key. */
+  private prevCtx: RelayContext | null = null
+  /** A key refresh in progress; sending waits for it so nothing is sealed with a key the server just retired. */
+  private refreshing: Promise<void> | null = null
+  /** Updates refused as `stale-key` in a row; if refreshing doesn't help, reconnect. */
+  private staleInARow = 0
 
   constructor(pageId: string, doc: Y.Doc, awareness: awarenessProtocol.Awareness, hooks: RelayHooks) {
     this.pageId = pageId
@@ -147,6 +153,7 @@ export class PageRelay {
       return this.retry()
     }
     if (!this.wanted || this.stopped) return
+    if (this.ctx && this.ctx.keyVersion !== ctx.keyVersion) this.prevCtx = this.ctx
     this.ctx = ctx
     const ws = new WebSocket(wsUrl(this.pageId))
     ws.binaryType = 'arraybuffer'
@@ -181,19 +188,20 @@ export class PageRelay {
         return
       }
       this.setState(this.wanted ? 'connecting' : 'offline')
-      if (this.wanted) this.retry()
+      // 4000 = we closed on purpose to reconnect: do it right away, without the backoff.
+      if (this.wanted) this.retry(e.code === 4000)
     }
   }
 
-  private retry() {
+  private retry(now = false) {
     if (!this.wanted || this.stopped) return
     clearTimeout(this.retryTimer)
     if (!navigator.onLine) {
       this.setState('offline') // wait for the 'online' event instead of retrying blindly
       return
     }
-    const wait = this.backoff * (0.75 + Math.random() / 2)
-    this.backoff = Math.min(this.backoff * 2, MAX_BACKOFF_MS)
+    const wait = now ? 0 : this.backoff * (0.75 + Math.random() / 2)
+    if (!now) this.backoff = Math.min(this.backoff * 2, MAX_BACKOFF_MS)
     this.retryTimer = setTimeout(() => {
       if (!this.ws) void this.open()
     }, wait)
@@ -244,7 +252,39 @@ export class PageRelay {
     }
   }
 
-  private keyFor = async (version: number) => (this.ctx ? this.ctx.keyFor(version) : null)
+  /**
+   * The key for an incoming message. A version newer than ours means the owner just changed
+   * the keys (and the "rekey" notice may still be on its way): fetch the new key right away.
+   * The previous key is kept for messages that were already on their way.
+   */
+  private keyFor = async (version: number): Promise<CryptoKey | null> => {
+    if (!this.ctx) return null
+    if (version > this.ctx.keyVersion) await this.refreshKeys()
+    const key = await this.ctx.keyFor(version)
+    if (key || !this.prevCtx) return key
+    return this.prevCtx.keyFor(version)
+  }
+
+  /**
+   * Fetch the page's current key and switch to it on the open connection. Nothing needs
+   * reconnecting: after a key change the server keeps the same update numbers, and we
+   * already have everything the new snapshot holds. Concurrent calls share one refresh.
+   */
+  private refreshKeys(): Promise<void> {
+    this.refreshing ??= (async () => {
+      try {
+        await this.hooks.refresh()
+        const ctx = await this.hooks.context()
+        if (this.ctx && ctx.keyVersion !== this.ctx.keyVersion) this.prevCtx = this.ctx
+        this.ctx = ctx
+      } catch (err) {
+        console.warn('could not fetch the new page key', err)
+      } finally {
+        this.refreshing = null
+      }
+    })()
+    return this.refreshing
+  }
 
   private async handleText(msg: { type: string; [k: string]: unknown }) {
     switch (msg.type) {
@@ -252,10 +292,7 @@ export class PageRelay {
         this.role = msg.role as Role
         this.hooks.onRole(this.role)
         this.snapshotSeq = Number(msg.snapshot_seq ?? 0)
-        if (this.ctx && msg.key_version !== this.ctx.keyVersion) {
-          await this.hooks.refresh()
-          this.ctx = await this.hooks.context()
-        }
+        if (this.ctx && msg.key_version !== this.ctx.keyVersion) await this.refreshKeys()
         break
       case 'synced':
         this.synced = true
@@ -268,6 +305,7 @@ export class PageRelay {
         break
       case 'ack':
         this.inflight.delete(msg.ref as number)
+        this.staleInARow = 0
         this.markReceived(msg.seq as number)
         this.hooks.onChange()
         break
@@ -283,9 +321,14 @@ export class PageRelay {
         awarenessProtocol.removeAwarenessStates(this.awareness, [msg.client as number], RELAY_ORIGIN)
         break
       case 'rekey':
-        // A new page key: fetch it, then reconnect so everything uses it.
-        await this.hooks.refresh()
-        this.ws?.close(4000)
+        // A new page key: switch to it on this connection (no reconnect, no pause in live writing).
+        // Later messages wait for this, since they're handled in order.
+        if (!this.ctx || Number(msg.key_version) > this.ctx.keyVersion) await this.refreshKeys()
+        if (this.ctx && Number(msg.key_version) > this.ctx.keyVersion) {
+          this.ws?.close(4000) // our copy of the page list is behind: reconnect, which fetches it again
+        } else {
+          this.scheduleFlush(0)
+        }
         break
       case 'style':
         await this.hooks.refresh()
@@ -300,10 +343,15 @@ export class PageRelay {
     const sent = this.inflight.get(ref)
     this.inflight.delete(ref)
     if (code === 'stale-key' && sent) {
-      // Sealed with an old key: get the new key and send again.
+      // Sealed with a key the owner just replaced: get the new key and send it again.
       this.pending.unshift(sent)
-      await this.hooks.refresh()
-      this.ws?.close(4000)
+      if (++this.staleInARow > 3) {
+        this.staleInARow = 0
+        this.ws?.close(4000) // refreshing isn't helping: start over with a fresh connection
+        return
+      }
+      await this.refreshKeys()
+      this.scheduleFlush(0)
       return
     }
     // read-only / too-large / bad-envelope: the server will never take it.
@@ -346,12 +394,17 @@ export class PageRelay {
     const ws = this.ws
     if (!ws || ws.readyState !== WebSocket.OPEN || !this.synced || !this.ctx || !this.pending.length) return
     if (this.role === 'read') return // the server would refuse it anyway
+    if (this.refreshing) {
+      await this.refreshing // don't seal with a key that's being replaced
+      return this.scheduleFlush(0)
+    }
     const update = this.pending.length === 1 ? this.pending[0] : Y.mergeUpdates(this.pending)
     this.pending = []
     const ref = this.nextRef++
     this.inflight.set(ref, update)
-    const key = await this.ctx.keyFor(this.ctx.keyVersion)
-    const sealed = await seal(update, key, this.ctx.keyVersion)
+    const ctx = this.ctx
+    const key = await ctx.keyFor(ctx.keyVersion)
+    const sealed = await seal(update, key, ctx.keyVersion)
     const frame = new Uint8Array(5 + sealed.length)
     frame[0] = UPDATE
     frame.set(u32(ref), 1)

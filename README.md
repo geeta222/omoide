@@ -77,7 +77,7 @@ cd frontend && npx playwright install chromium   # once
 cd frontend && npm run e2e
 ```
 
-The e2e tests use `backend/.venv` on Windows. Elsewhere, set `E2E_PYTHON` to a Python that has the backend installed.
+Set `E2E_SLOW=2.5` to run the test browsers 2.5× slower, like a busy CI machine. The e2e tests use `backend/.venv` on Windows. Elsewhere, set `E2E_PYTHON` to a Python that has the backend installed.
 
 CI runs all of these on every push (`.github/workflows/ci.yml`).
 

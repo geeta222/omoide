@@ -258,3 +258,15 @@ Several backgrounds double as covers, cropped with a focal point per cover. The 
 "Your own picture" is resized in the browser (at most 2400px, re-encoded as JPEG, which also drops location data). It is stored only in this device's IndexedDB and deleted on sign-out.
 **Why local only:** There's no picture storage until Milestone 2, and a personal photo shouldn't go to the server just to be a background. On another device, "own" without a picture simply shows the theme colours.
 **Note:** The old-database helper now quotes text defaults (`DEFAULT 'theme'`). Without the quotes, adding the new columns to an existing database would have failed.
+
+## Fix: live writing paused after a key change (CI failures)
+
+**What went wrong:** On GitHub's slower machines, a friend's screen stopped updating for over 15 seconds right after a key change (the first keys for a diary, or new keys after removing a friend). Every "rekey" notice and every update refused for an old key made the browser close its connection and reconnect. A rotation sends several notices in a row (the book and each page), and each reconnect that started before the last one finished doubled the wait (0.5 s → 1 s → 2 s → 4 s → 8 s).
+**What:** Browsers now **switch keys on the open connection**:
+- A rekey notice fetches the new key and carries on. Later messages wait for it, because they're handled in order.
+- An incoming update locked with a newer key fetches that key on the spot, even if the notice hasn't arrived yet.
+- The previous key is kept for messages that were already on their way.
+- An update refused as `stale-key` is resent with the new key. Sending waits while a key fetch is in progress.
+- Reconnecting is a fallback only (refreshing didn't help, or our copy of the page list is behind). Those planned reconnects (code 4000) skip the backoff.
+**Why this is safe without reconnecting:** A rekey keeps the page's update numbers, and the new snapshot only re-encrypts what connected browsers already have. So nothing needs downloading again.
+**Tests:** The two-browser test now checks that Mei opens **no new connection** during the key change. `E2E_SLOW=2.5` runs the test browsers 2.5× slower, like CI; the whole collab suite passes that way. The longest test is marked `test.slow()`, because three sign-ups each make an RSA key pair, which can take many seconds on a slow machine. Each live-sync check still has its normal 15 s.

@@ -15,6 +15,9 @@ let n = 0
 async function person(browser: Browser, name: string): Promise<{ ctx: BrowserContext; page: Page; email: string }> {
   const ctx = await browser.newContext()
   const page = await ctx.newPage()
+  // E2E_SLOW=2.5 runs the browsers 2.5x slower, like a busy CI machine.
+  const slow = Number(process.env.E2E_SLOW)
+  if (slow > 1) await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: slow })
   const email = `${name.toLowerCase()}-${Date.now()}-${n++}@example.com`
   await page.goto('/')
   await page.getByLabel('Your name').fill(name)
@@ -65,6 +68,9 @@ function token(page: Page) {
 }
 
 test('two people write on the same page live, and read only is read only', async ({ browser }) => {
+  // Three sign-ups (each makes an RSA key pair, which can take seconds on a slow machine)
+  // and a full key rotation: give the whole test more time. Each live-sync check still has 15 s.
+  test.slow()
   const aiko = await person(browser, 'Aiko')
   await aiko.page.getByRole('link', { name: /My Diary/ }).first().click()
   await openBook(aiko.page)
@@ -107,6 +113,12 @@ test('two people write on the same page live, and read only is read only', async
   // Every stored update is sealed: 0xE1 header (12 bytes of seq + length come first).
   expect(raw[12]).toBe(0xe1)
 
+  // Mei's page connections from here on: a key change must not make her reconnect.
+  let meiSockets = 0
+  mei.page.on('websocket', (ws) => {
+    if (ws.url().includes('/api/ws/pages/')) meiSockets++
+  })
+
   // --- removing Rahul locks him out instantly ---
   await aiko.page.getByRole('button', { name: 'Share', exact: true }).click()
   const rahulRow = aiko.page.locator('li', { hasText: rahul.email })
@@ -128,6 +140,8 @@ test('two people write on the same page live, and read only is read only', async
   // Mei is still shared with: she got the new key and keeps reading along.
   await write(aiko.page, ' After the key change.')
   await expect(pageText(mei.page)).toContainText('After the key change.')
+  // She switched to the new key on her open connection: no reconnecting, so no pause.
+  expect(meiSockets).toBe(0)
 
   for (const p of [aiko, rahul, mei]) await p.ctx.close()
 })
