@@ -178,8 +178,9 @@ test('draw and stick stickers together, live, encrypted, and kept after a reload
       (c, [px, py]) => (c as HTMLCanvasElement).getContext('2d')!.getImageData(px, py, 1, 1).data[3],
       [x, y],
     )
-  await expect.poll(() => alpha(5, 5)).toBeLessThan(60)
-  expect(await alpha(120, 90)).toBe(255)
+  // Wait for the middle first: an empty canvas (not drawn yet) would pass the corner check too.
+  await expect.poll(() => alpha(120, 90)).toBe(255)
+  expect(await alpha(5, 5)).toBeLessThan(60)
   await shot(aiko.page, 'cutout')
 
   // Tidy up by hand: rub out the right half, then undo that.
