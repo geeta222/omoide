@@ -155,18 +155,18 @@ The most important milestone, because this is what makes Omoide special.
 
 Everything runs **in the browser**, so no diary text is sent anywhere.
 
-- [ ] Run AI in a **Web Worker** so typing never lags
-- [ ] Set up Transformers.js and cache the models after the first download
-- [ ] **Mood detection** after each save
-- [ ] **Mood calendar** and monthly mood trends
-- [ ] **Mood-based quotes** picked from a real quote dataset (never made up by AI)
-- [ ] **Smart search** ("when was I stressed about exams?") using embeddings stored in IndexedDB
-- [ ] **Writing prompts** when a page is empty (start simple)
-- [ ] **Gentle care**: show support resources if mood stays very low for a long time
+- [x] Run AI in a **Web Worker** so typing never lags
+- [x] Set up Transformers.js and cache the models after the first download
+- [x] **Mood detection** after each save
+- [x] **Mood calendar** and monthly mood trends
+- [x] **Mood-based quotes** picked from a real quote dataset (never made up by AI)
+- [x] **Smart search** ("when was I stressed about exams?") using embeddings stored in IndexedDB
+- [x] **Writing prompts** when a page is empty (start simple)
+- [x] **Gentle care**: show support resources if mood stays very low for a long time
 
 ### Measure
-- [ ] Hand-label 100 entries and check mood accuracy
-- [ ] Time how long the AI takes on a mid-range phone
+- [x] Hand-label 100 entries and check mood accuracy (71%; the entries are written samples, not real diaries: see `decisions.md`)
+- [x] Time how long the AI takes on a mid-range phone (about 2.3 s a page, in the background)
 
 **Done when:** mood and search work offline on a phone without slowing down typing. **Deploy it.**
 

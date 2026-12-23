@@ -2,7 +2,7 @@
 
 A diary that looks and feels like a real book: themes with falling petals, handwriting fonts and page turning. Share a page or a whole diary with friends and write together live, end-to-end encrypted, and keep writing offline.
 
-**Status:** Milestones 0 (setup), 1 (the diary), 2 (drawing and stickers), 3 (sharing and writing together) and 4 (privacy and offline) are done. Milestone 5 (AI features) is next. See [`build plan.md`](build%20plan.md).
+**Status:** Milestones 0 (setup), 1 (the diary), 2 (drawing and stickers), 3 (sharing and writing together), 4 (privacy and offline) and 5 (mood and smart search) are done. Milestone 6 (production-ready) is next. See [`build plan.md`](build%20plan.md).
 
 ## What works
 
@@ -37,6 +37,15 @@ A diary that looks and feels like a real book: themes with falling petals, handw
 - A **recovery key** at sign-up resets a forgotten password without losing the diary. **Link a new device** by scanning a QR code from one you're signed in on.
 - Open a locked diary with a **passkey** (fingerprint or face).
 - **Offline**: pages are kept in the browser (IndexedDB), writing offline syncs when you're back, and the app is installable as a **PWA**.
+
+**Mood and smart search** (optional, in Settings; runs on your device)
+
+- Each page you write gets a **mood** (loved, happy, calm, sad, angry or anxious) a few seconds after you stop typing.
+- A **moods page**: a calendar of how each day felt, and month-by-month bars (with a table view).
+- **Smart search** on the shelf finds pages by meaning ("when was I stressed about exams?") and opens the diary at that page.
+- The daily quote follows how your last few days felt, and an empty page's prompt does too.
+- **Gentle check-ins**: if your pages have felt heavy for a while, a kind note points to free helplines. It can be dismissed or switched off.
+- Two small open models run **in the browser** (in a Web Worker). Your writing never leaves the device for this. The models download once (about 91 MB) when you switch it on. What they read is kept on your device only, and only for your own diaries.
 
 What stays readable by the server: diary titles, themes, page styles, dates and who has access. See `decisions.md`.
 
@@ -77,6 +86,10 @@ cd frontend && npm run typecheck && npm test && npm run build
 # End-to-end (two real browsers; starts its own API on :8100 and web app on :5180)
 cd frontend && npx playwright install chromium   # once
 cd frontend && npm run e2e
+
+# Mood accuracy with the real models (downloads them once, about 91 MB)
+cd frontend && node ai-eval/mood-eval.ts                 # the 100 sample entries
+cd frontend && node ai-eval/mood-eval.ts my-entries.jsonl  # your own: {"text": ..., "mood": ...} per line
 ```
 
 Set `E2E_SLOW=2.5` to run the test browsers 2.5× slower, like a busy CI machine. The e2e tests use `backend/.venv` on Windows. Elsewhere, set `E2E_PYTHON` to a Python that has the backend installed.

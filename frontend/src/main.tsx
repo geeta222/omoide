@@ -1,6 +1,6 @@
 import '@fontsource/caveat/400.css' // the UI's handwriting accent font, and the default page font
 import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister'
-import { QueryClient } from '@tanstack/react-query'
+import { onlineManager, QueryClient } from '@tanstack/react-query'
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
@@ -10,6 +10,10 @@ import { keys } from './lib/hooks'
 import { setPageResolver } from './lib/pageDocs'
 import { registerServiceWorker } from './pwa'
 import './index.css'
+
+// TanStack only hears "offline" as an event, so an app opened with no internet would think
+// it's online and keep retrying (then show errors over the cached diary). Start from the truth.
+onlineManager.setOnline(navigator.onLine)
 
 const queryClient = new QueryClient({
   defaultOptions: {

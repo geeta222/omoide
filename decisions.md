@@ -306,3 +306,83 @@ Downloaded pictures are cached in IndexedDB **still encrypted** (so they open of
 
 ### The starter pack
 Twelve stickers in the glossy, pastel 3D style of the inspiration pictures (glass heart, jelly star, cherries, strawberry, flower button, heart bubble, love letter, heart and star folders, music CD, latte mug, pushpin). They were **drawn new as SVGs**, not copied: the inspiration pictures are other people's art. They're app files (precached, so they work offline), and a page stores just their name.
+
+## Milestone 5: Mood and smart search
+
+### Everything runs in your browser
+**What:** Two small open models run with Transformers.js (ONNX Runtime on WebAssembly) inside a **Web Worker**, so typing never waits for them:
+- **Mood:** `Cohee/distilbert-base-uncased-go-emotions-onnx` (MIT, 8-bit, about 68 MB). It scores 28 feelings (the GoEmotions set).
+- **Search:** `Xenova/all-MiniLM-L6-v2` (Apache-2.0, 8-bit, about 23 MB). It turns text into a vector of meaning.
+
+**Why:** diaries are end-to-end encrypted, so the server can't read them and shouldn't. Running the models in the browser keeps that promise: diary text only goes into the worker and back. Transformers.js is Apache-2.0 and needs no server.
+**Downloaded only if you ask:** "Mood & smart search" in Settings is off by default and says how big the download is (about 91 MB, once). The models come from Hugging Face and are then kept in the browser's cache. The WebAssembly runtime is served by the app itself, not a CDN, and the service worker keeps it after first use, so it works offline. It isn't precached, because most people may never switch this on. Moving the model files to our own server is a Milestone 6 job (one setting).
+**Switching off** stops the worker and deletes everything the AI read. Signing out does the same.
+
+### From 28 feelings to 6 moods
+The model's feelings are added up into six moods a diary can show: **loved, happy, calm, sad, angry, anxious**. For example, joy, amusement, excitement, pride and relief count as happy, and fear, nervousness and embarrassment count as anxious (the full table is in `src/lib/ai/moods.ts`). "Neutral" counts as calm. When no feeling scores above 0.12, the page counts as calm too: those pages are usually plain, everyday writing.
+A long page is cut into pieces of about 60 words (whole sentences), each piece is read, and the results are averaged by length.
+
+### How well it works (measured)
+`frontend/ai-eval/` holds 100 diary-style entries with the mood a person would give them (about 17 per mood), and a script that runs the real models over them: `node ai-eval/mood-eval.ts [file.jsonl]`.
+
+| Model | Exact mood | Bright vs heavy right | Size |
+|---|---|---|---|
+| DistilBERT GoEmotions (chosen) | **71%** | **92%** | 68 MB |
+| Same, without the "calm below 0.12" rule | 67% | 94% | 68 MB |
+| RoBERTa-base GoEmotions | 72% | 89% | 125 MB |
+
+**Why DistilBERT:** RoBERTa was 1 point better at the exact mood, worse at bright vs heavy, almost twice the download and about 4× slower. The mistakes are mostly between neighbours (calm vs happy, anxious vs sad), and the badge says "a guess, made on this device".
+**Be careful with these numbers:** the 100 entries were written and labelled by us (Claude), not by real diary writers, and the 0.12 threshold was tuned on the same set, so real accuracy is probably a little lower. Labelling 100 of your own real entries and running the script on them is the honest check. The script takes any `.jsonl` file of `{"text": ..., "mood": ...}`.
+
+### Speed (measured)
+Timed in Chromium with the real models, on a 113-word page:
+
+| | Read one page (mood + search vectors) | One search |
+|---|---|---|
+| Desktop CPU | about 0.6–0.9 s | about 15–20 ms |
+| CPU slowed 4× (a mid-range phone) | about 2.3 s | about 60 ms |
+| CPU slowed 6× (an older phone) | about 3.4 s | about 100 ms |
+
+The mood model is about three-quarters of that. The slowed numbers come from running the same models on a throttled main thread, because Chrome's CPU throttling doesn't reach Web Workers. In the app, all of it happens in the worker, **4 seconds after you stop typing**, so typing never waits. First download and start: about 20–30 s on a fast connection.
+Pages are read without threads, because multithreaded WebAssembly needs cross-origin isolation (special headers) that would block other things the app loads. Worth trying in Milestone 6 if it's too slow on phones.
+"Read all my pages" (for pages written before switching on) shows how far along it is. On a slow phone it can take several minutes for a few hundred pages.
+
+### What gets stored, and where
+For each page: its mood, the mood scores, and the text pieces with their search vectors. This stays **on your device only** (IndexedDB), and only for diaries you own: friends' writing in shared diaries is never read. A page is read again only when its text changes (a hash of the text is kept).
+**Locked diaries** are read in memory only, never written to IndexedDB, so a lock still protects them on a shared computer. Their moods disappear when the app closes.
+Deleting a page or a diary removes its entries.
+
+### Smart search
+Your question is turned into a vector in the worker and compared with every piece of every page (cosine similarity). Pages with an exact word from the question get a small nudge, which helps with names and places. Results below a similarity of 0.3 are dropped as noise. Each result shows the date, the diary, the mood, and the matching piece, and opens the diary **at that page**.
+
+### The moods page
+- **A month calendar:** each day you wrote shows its mood's emoji, tinted with the mood's colour. The emoji is always there, so colour is never the only signal. Tapping a day opens that page.
+- **Month by month:** a stacked bar for each of the last six months, counting the days you wrote by mood, with a "Show as a table" view of the same numbers. Hovering (or focusing) a month shows its breakdown.
+- **"Most days felt"** for the month.
+
+The six colours were checked with the dataviz palette validator (colour-blind separation and contrast), with separate colours for night mode. In day mode, loved, happy and calm are lighter than ideal against the paper, so the chart always pairs colour with emoji, labels and the table.
+
+### Mood-based quotes and prompts
+- The quote card picks a real quote whose mood matches **your last three days**. More real, attributed quotes were added (Dickinson, Frost, Alcott, Rilke, Montgomery, Austen and others), still never AI-written. `seed_quotes` now adds any missing quote by text, so existing databases get the new ones.
+- An empty page's prompt is picked from hand-written lists by your last few days and the time of day. On a heavy stretch, the gentle prompts come first ("What's weighing on you? You can just write it down here.").
+
+### Gentle care
+If, in the last 14 days, you wrote on **at least 4 days**, **at least 75%** of them felt heavy, and **the latest one did too**, the shelf shows a short, kind note. It links to [findahelpline.com](https://findahelpline.com), which lists free helplines by country, rather than numbers we can't keep up to date. It also says to call local emergency services if you're in danger.
+It's never a diagnosis. "Thanks, not now" hides it for a week, and "Gentle check-ins" in Settings turns it off. Nothing about it leaves the device.
+
+### Checked offline with the real models
+On the production build (service worker on), in Chromium:
+1. Sign up, switch mood & search on, and write a page. It was read as "Feels sad" 21 s later, including the model download.
+2. Go offline and reload. The app opens from the service worker.
+3. Write on another page. It was read as "Feels happy" 4.8 s later (most of that is the 4 s pause).
+4. Search "when did I feel alone?" The first result was the "sad and lonely" page, with no word in common.
+
+Two offline problems turned up and were fixed:
+- **The service worker didn't take charge of the page that installed it** (no `clientsClaim`), so whatever was first used on that visit, like the AI runtime, wasn't cached for offline use until a reload. Now it takes charge straight away.
+- **A diary opened with no connection turned into "This diary couldn't be opened" a few seconds later.** This was older than Milestone 5. TanStack Query only learns about "offline" from an event, which never fires if the app starts offline, so it kept retrying and then showed the error over the cached diary.
+  Now it starts from `navigator.onLine`, and a failed refresh never hides a diary that's already there (only "deleted or unshared", a 404, does). New test: `collab.spec.ts` › "a diary opened without a connection stays open".
+
+### Tests
+- **Unit tests** (`src/lib/ai/ai.test.ts`): feelings to moods, cutting text into pieces, the care rule, search ranking, prompts, and reading text out of a page.
+- **End-to-end** (`e2e/moods.spec.ts`): switching on, a page getting its mood, finding it by meaning, opening at that page, the calendar and table, and switching off.
+  It uses a small stand-in for the models (`VITE_AI_FAKE`, `src/lib/ai/fakeAi.ts`) so CI doesn't download 91 MB every run. The stand-in isn't in a real build. The real models are checked by `ai-eval/` and the timings above.

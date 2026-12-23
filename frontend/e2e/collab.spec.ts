@@ -241,3 +241,23 @@ test('the laser pen draws a fading line that friends see live, in the colour pic
   await expect(pageText(mei.page)).toContainText('Still writing.')
   expect(await aiko.page.evaluate(() => JSON.parse(localStorage.getItem('omoide-prefs')!).state.laserColor)).toBe('#30d158')
 })
+
+test('a diary opened without a connection stays open', async ({ browser }) => {
+  const aiko = await person(browser, 'Aiko')
+  await aiko.page.getByRole('link', { name: /My Diary/ }).first().click()
+  await openBook(aiko.page)
+  await write(aiko.page, 'Kept on this device.')
+  await aiko.page.waitForTimeout(1500)
+
+  // The API can't be reached (like opening the app with no signal). The diary we already have
+  // must not be replaced by an error once the retries give up.
+  await aiko.page.route('**/api/books/**', (r) => r.abort('internetdisconnected'))
+  await aiko.page.reload()
+  await openBook(aiko.page)
+  await expect(pageText(aiko.page)).toContainText('Kept on this device.')
+  await aiko.page.waitForTimeout(8000) // longer than the retries take
+  await expect(aiko.page.getByText('This diary couldn’t be opened.')).toHaveCount(0)
+  await expect(pageText(aiko.page)).toContainText('Kept on this device.')
+
+  await aiko.ctx.close()
+})
