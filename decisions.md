@@ -449,3 +449,9 @@ Opening: the cover swings open, then the pages **grow out of the cover's spot** 
 **How:** menus opened from the blind open beside it, against the window (the blind uses `transform: none` when down so fixed menus aren't trapped inside it). The page count lives in a hidden live region for screen readers; the blind shows it as decoration. Icons are from lucide-react (ISC licence), bundled, so they work offline.
 **Fix found on the way:** the stage's size is now measured inside its padding, so the book leaves room for the close button and the dustbin.
 **Not changed:** the shelf and the cover keep their layout; the cover's buttons became icons too (back to shelf, decorate, theme, settings, share).
+
+### Previous / Next beside the book
+
+**What:** Previous and Next left the tools blind. They now sit just outside the open book, half way down: Previous by the left edge, Next by the right. They fade out when there is no page that way.
+**Why:** Turning pages is the most common action, so it should not need the cord. Outside the book, the arrows never cover the writing.
+**How:** The stage keeps side room for them (2.75rem each side on phones, 3.5rem from `sm` up), so phone pages are slightly narrower.
