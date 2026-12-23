@@ -1,6 +1,15 @@
 import { expect, test, type Page } from '@playwright/test'
 import { fileURLToPath } from 'node:url'
 
+/** Pull the tools cord, unless the tools are already down (they roll up after each pick). */
+async function pullTools(page: Page) {
+  await page.waitForTimeout(250) // let a roll-up from the last pick finish
+  const cord = page.getByRole('button', { name: 'Tools' })
+  if ((await cord.getAttribute('aria-expanded')) !== 'true') await cord.click()
+  await expect(cord).toHaveAttribute('aria-expanded', 'true')
+}
+
+
 /**
  * Decorating: a cover from the collection, paper styles per page, and a personal
  * background picture (a built-in one, or your own kept on this device).
@@ -52,41 +61,48 @@ test('pick a cover, paper and background for your writing space', async ({ page 
   await expect(page.locator('.cover-swing [data-cover="kitty-stripes"]')).toBeVisible()
   await page.keyboard.press('Escape')
 
-  await page.getByRole('button', { name: 'Open My Diary' }).click()
-  await expect(page.locator('.diary-text').first()).toBeVisible()
-
-  // Paper: the sakura frame on this page, then on every page.
-  await page.getByRole('button', { name: /^Paper style/ }).click()
-  await page.getByRole('radio', { name: 'Sakura frame paper' }).click()
-  await expect(page.locator('.diary-page .paper.paper-sakura-frame')).toHaveCount(1)
-  await shot(page, 'papers')
-  await page.getByRole('button', { name: 'Use on every page' }).click()
-  await expect(page.locator('.diary-page .paper.paper-sakura-frame')).toHaveCount(2)
-
-  // Writing still works on decorated paper.
-  await page.locator('.diary-text').first().click()
-  await page.keyboard.type('Writing under the stars.')
-  await expect(page.locator('.diary-text').first()).toContainText('Writing under the stars.')
-
-  // Background: a picture behind the book, kept in your account settings.
+  // Background: a picture behind the book, kept in your account settings (picked on the cover).
   await page.getByRole('button', { name: 'Decorate' }).click()
+  await page.getByRole('tab', { name: 'Background' }).click()
   await shot(page, 'backgrounds')
   await page.getByRole('radio', { name: 'Starry night background' }).click()
   await expect(page.getByTestId('backdrop')).toBeVisible()
   await page.getByLabel('Soften the background').fill('10')
   await page.keyboard.press('Escape')
-  await shot(page, 'starry-sakura')
-
   await expect.poll(() => savedBackdrop(page)).toEqual(['starry-night', 10])
 
-  // Scrapbook paper on a different background.
+  await page.getByRole('button', { name: 'Open My Diary' }).click()
+  await expect(page.locator('.diary-text').first()).toBeVisible()
+
+  // Paper: the sakura frame on this page, then on every page.
+  await pullTools(page)
+  await page.getByRole('button', { name: /^Paper style/ }).click()
+  await page.getByRole('radio', { name: 'Sakura frame paper' }).click()
+  await expect(page.locator('.diary-page .paper.paper-sakura-frame')).toHaveCount(1)
+  await shot(page, 'papers')
+  // Picking a paper puts the tools away; open them again to use it everywhere.
+  await pullTools(page)
+  await page.getByRole('button', { name: /^Paper style/ }).click()
+  await page.getByRole('button', { name: 'Use on every page' }).click()
+  await expect(page.locator('.diary-page .paper.paper-sakura-frame')).toHaveCount(2)
+  await page.keyboard.press('Escape')
+
+  // Writing still works on decorated paper.
+  await page.locator('.diary-text').first().click()
+  await page.keyboard.type('Writing under the stars.')
+  await expect(page.locator('.diary-text').first()).toContainText('Writing under the stars.')
+  await shot(page, 'starry-sakura')
+
+  // Scrapbook paper, then a different background (back on the cover).
+  await pullTools(page)
   await page.getByRole('button', { name: /^Paper style/ }).click()
   await page.getByRole('radio', { name: 'Scrapbook paper' }).click()
   await page.keyboard.press('Escape')
+  await shot(page, 'scrapbook')
+  await page.getByRole('button', { name: 'Close book' }).click()
   await page.getByRole('button', { name: 'Decorate' }).click()
   await page.getByRole('radio', { name: 'Clips & stars background' }).click()
   await page.keyboard.press('Escape')
-  await shot(page, 'scrapbook')
 
   // Your own picture: stays on this device, survives a reload.
   await page.getByRole('button', { name: 'Decorate' }).click()

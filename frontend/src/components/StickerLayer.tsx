@@ -76,7 +76,7 @@ export function StickerLayer({ doc, pageId, canEdit }: { doc: Y.Doc; pageId: str
     if (!selected) return
     const away = (e: PointerEvent) => {
       const t = e.target as Element
-      if (!t.closest?.(`[data-sticker-page="${pageId}"]`) && !t.closest?.('.sticker-tray')) select(null)
+      if (!t.closest?.(`[data-sticker-page="${pageId}"]`) && !t.closest?.('.sticker-tray') && !t.closest?.('.tool-blind')) select(null)
     }
     document.addEventListener('pointerdown', away)
     return () => document.removeEventListener('pointerdown', away)

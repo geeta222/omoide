@@ -430,3 +430,22 @@ Opening: the cover swings open, then the pages **grow out of the cover's spot** 
 ### Fix: the cursor was lost when a friend came or went
 **Found by** the offline e2e test, which failed now and then. The book's size follows the space under the header, and a book with a new size rebuilds its pages. The "Aiko is here" bubble sat in the header's first row: when it came or went (a friend joined, or you went offline), the header could wrap to a different height, the book resized, the pages were rebuilt, and whatever you were typing went nowhere.
 **Fix:** the open book's header is always two rows (title and page toolbar; then Decorate, theme, Share, settings), and the "is here" bubble floats at the right end of the second row, outside the layout, so it never moves anything.
+
+## Feedback round 4: fewer controls, more page
+
+- **No ← → arrows:** removed; the browser's own back/forward and the app's links already do this.
+- **Tool bars tuck away:** the open book's top and bottom bars are thin strips with a small pill. Tapping a strip slides its tools out **over** the book; tapping again tucks them away. They start tucked away, so the pages get almost the whole window. They float instead of taking space, so opening them never resizes the book (a resize rebuilds the pages and would lose your cursor).
+- **Diary settings in a side drawer:** a tab on the right edge of the screen; tap to slide the settings out, tap again to put them back.
+- **No curled page corners:** removed (pages still turn by dragging, or with Previous / Next).
+- **Decorate** is only on the closed cover now, not inside the open book.
+- **No mood emojis:** pages no longer show a mood emoji. The moods calendar shows each day filled with its mood's colour; the legend names the colours, and each day's label (read aloud by screen readers, and shown on hover) still says the mood. Search results show a small colour dot.
+- **One colour plus a colour chooser:** the letter colour, drawing ink and laser each offer one default (page ink, black, red) and a chooser for any colour, instead of rows of swatches. Text that was already coloured keeps its colour.
+
+## Feedback round 5: the tools blind
+
+**What:** the open diary shows only the pages, a close button (top left) and the dustbin (bottom right, outside the book). Every other tool is a small icon in a **blind** hanging at the top right: pull (or tap) its cord and it drops down over the right side of the book; it rolls back up after you pick something or tap the pages. Diary settings is a gear icon in the blind. Pointing at (or holding) any icon shows its name.
+**Chosen by the user** from two options (a one-row drawer at the top, or this pull cord).
+**"Picking something"** means a button that does something (Bold, a colour, a font, a paper, Draw, a sticker, next page…). Buttons that open a menu (font list, colours, Share, settings) leave the blind down, and forms (Share, Diary settings) stay open while you type; Diary settings rolls everything up a moment after a successful save, so "Saved." is seen first.
+**How:** menus opened from the blind open beside it, against the window (the blind uses `transform: none` when down so fixed menus aren't trapped inside it). The page count lives in a hidden live region for screen readers; the blind shows it as decoration. Icons are from lucide-react (ISC licence), bundled, so they work offline.
+**Fix found on the way:** the stage's size is now measured inside its padding, so the book leaves room for the close button and the dustbin.
+**Not changed:** the shelf and the cover keep their layout; the cover's buttons became icons too (back to shelf, decorate, theme, settings, share).

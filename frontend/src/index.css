@@ -138,38 +138,6 @@ body {
   background: var(--c-surface);
   cursor: pointer;
 }
-.text-tool {
-  display: inline-grid;
-  place-items: center;
-  min-width: 2rem;
-  height: 2rem;
-  padding: 0 0.4rem;
-  border-radius: 0.6rem;
-  color: var(--c-text);
-  font-size: 0.95rem;
-  transition: background-color 0.15s ease, color 0.15s ease;
-}
-.text-tool:not(:disabled):hover {
-  background: var(--c-bg2);
-}
-.text-tool.is-on {
-  background: color-mix(in srgb, var(--c-accent) 18%, transparent);
-  color: var(--c-accent);
-}
-.text-tool:disabled {
-  opacity: 0.4;
-}
-.icon-btn.nav-arrow {
-  width: 2.25rem;
-  height: 2.25rem;
-  transition: background-color 0.15s ease, transform 0.15s ease;
-}
-.icon-btn.nav-arrow:not(:disabled):hover {
-  background: var(--c-bg2);
-}
-.icon-btn.nav-arrow:not(:disabled):active {
-  transform: scale(0.94);
-}
 .icon-btn:disabled {
   opacity: 0.35;
   cursor: default;
@@ -388,55 +356,181 @@ body {
 [data-reading='true'] .app-header {
   visibility: hidden;
 }
-/* A page corner curled up a little, at the bottom outer edges of the open book. */
-.page-corner {
-  position: absolute;
-  bottom: 0;
-  z-index: 45;
-  width: 2.6rem;
-  height: 2.6rem;
-  border: 0;
-  padding: 0;
-  cursor: pointer;
-  background: transparent;
-  transition: width 0.2s ease, height 0.2s ease;
+/* Names on icons: shown when you point at (or hold) a button, no click needed. */
+[data-tip] {
+  position: relative;
 }
-.page-corner::before {
+[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  z-index: 90;
+  padding: 0.3rem 0.55rem;
+  border-radius: 0.5rem;
+  background: var(--c-text);
+  color: var(--c-paper);
+  font: 500 0.75rem/1.2 var(--font-ui);
+  letter-spacing: 0;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(-50%);
+  transition:
+    opacity 0.12s ease,
+    visibility 0s linear 0.12s;
+}
+[data-tip]:hover::after,
+[data-tip]:focus-visible::after,
+[data-tip]:active::after {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0.3s, 0.3s;
+}
+[data-tip-side='left']::after,
+.tool-blind-panel [data-tip]::after {
+  top: 50%;
+  left: auto;
+  right: calc(100% + 8px);
+  transform: translateY(-50%);
+}
+[data-tip-side='right']::after {
+  top: 50%;
+  left: calc(100% + 8px);
+  transform: translateY(-50%);
+}
+.icon-tool {
+  display: inline-grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.7rem;
+  color: var(--c-text);
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    transform 0.15s ease;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+.icon-tool:not(:disabled):hover {
+  background: var(--c-bg2);
+}
+.icon-tool:not(:disabled):active {
+  transform: scale(0.94);
+}
+.icon-tool.is-on,
+.icon-tool[aria-pressed='true'],
+.icon-tool[aria-checked='true'],
+.icon-tool[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--c-accent) 18%, transparent);
+  color: var(--c-accent);
+}
+.icon-tool:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.icon-tool.on-glass {
+  background: color-mix(in srgb, var(--c-paper) 92%, transparent);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+}
+
+/* The tools blind: hangs above the top right edge with a pull cord; pulled, it drops down. */
+.tool-blind {
+  position: fixed;
+  top: 0;
+  right: 0.75rem;
+  z-index: 70;
+  transform: translateY(-100%);
+  transition: transform 0.35s cubic-bezier(0.3, 1.2, 0.5, 1);
+}
+.tool-blind.is-open {
+  transform: none; /* not translateY(0): menus inside are placed against the window */
+}
+.tool-blind-panel {
+  display: flex;
+  width: 11.5rem;
+  flex-direction: column;
+  gap: 0.35rem;
+  max-height: calc(100dvh - 4rem);
+  padding: 0.6rem 0.5rem 0.7rem;
+  border: 1px solid var(--c-border);
+  border-top: 0;
+  border-radius: 0 0 1rem 1rem;
+  background: var(--c-paper);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.16);
+  visibility: hidden;
+  transition: visibility 0s linear 0.35s;
+}
+.tool-blind.is-open .tool-blind-panel {
+  visibility: visible;
+  transition-delay: 0s;
+}
+/* The blind's bottom rail. */
+.tool-blind-panel::after {
   content: '';
   position: absolute;
-  inset: 0;
-  filter: drop-shadow(-2px -2px 3px rgba(0, 0, 0, 0.18));
+  inset: auto 0.4rem -3px;
+  height: 5px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--c-accent) 55%, var(--c-text) 10%);
 }
-.page-corner.is-next {
-  right: 0;
+.tool-blind-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem;
 }
-.page-corner.is-next::before {
-  /* corner: the next sheet showing through; inner half: the folded-over flap */
-  background: linear-gradient(
-    to top left,
-    color-mix(in srgb, var(--c-paper) 84%, #000 12%) 0 50%,
-    color-mix(in srgb, var(--c-paper) 90%, #000 9%) 50%,
-    var(--c-paper) 100%
-  );
-  border-top-left-radius: 75% 75%;
+.tool-blind-row + .tool-blind-row {
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--c-border);
 }
-.page-corner.is-prev {
-  left: 0;
+.tool-blind-label {
+  padding: 0 0.3rem;
+  font-size: 0.7rem;
+  color: var(--c-muted);
 }
-.page-corner.is-prev::before {
-  background: linear-gradient(
-    to top right,
-    color-mix(in srgb, var(--c-paper) 84%, #000 12%) 0 50%,
-    color-mix(in srgb, var(--c-paper) 90%, #000 9%) 50%,
-    var(--c-paper) 100%
-  );
-  border-top-right-radius: 75% 75%;
-  filter: drop-shadow(2px -2px 3px rgba(0, 0, 0, 0.18));
+.tool-blind-label[data-label]::before {
+  content: attr(data-label);
 }
-.page-corner:hover,
-.page-corner:focus-visible {
-  width: 3.6rem;
-  height: 3.6rem;
+.tool-cord {
+  position: absolute;
+  top: 100%;
+  right: 1.6rem;
+  width: 2px;
+  background: color-mix(in srgb, var(--c-text) 45%, transparent);
+  pointer-events: none;
+}
+.tool-cord-knob {
+  position: absolute;
+  right: calc(1.6rem - 0.55rem + 1px);
+  width: 1.1rem;
+  height: 1.5rem;
+  border-radius: 45% 45% 50% 50%;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--c-accent) 55%, #fff), var(--c-accent) 70%);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  cursor: grab;
+  touch-action: none;
+  transition: transform 0.15s ease;
+}
+.tool-cord-knob:hover {
+  transform: scale(1.12);
+}
+.tool-cord-knob:active {
+  cursor: grabbing;
+}
+/* Menus opened from the blind open beside it, over the book. */
+.tool-blind .tool-pop {
+  position: fixed !important;
+  top: 0.75rem !important;
+  right: calc(11.5rem + 1.5rem) !important;
+  bottom: auto !important;
+  left: auto !important;
+  margin: 0 !important;
+  transform: none !important;
+  max-height: calc(100dvh - 1.5rem);
+  overflow-y: auto;
 }
 
 .book-frame {
@@ -1079,10 +1173,15 @@ body {
   background: color-mix(in srgb, var(--c-bg2) 55%, transparent);
 }
 .mood-day.has-mood {
-  /* The mood's colour as a soft tint and a ring; the emoji says which mood (never colour alone). */
-  background: color-mix(in srgb, var(--c) 22%, var(--c-paper));
-  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--c) 70%, transparent);
+  /* The day filled with its mood's colour (the legend names the colours; the label says it too). */
+  background: var(--c);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--c) 80%, #000 20%);
   transition: transform 0.15s ease;
+}
+.mood-day.has-mood > span {
+  color: #fff;
+  font-weight: 600;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 .mood-day.has-mood:hover,
 .mood-day.has-mood:focus-visible {

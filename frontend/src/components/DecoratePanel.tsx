@@ -1,3 +1,4 @@
+import { Palette } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { BackdropId, Book } from '../lib/api'
 import { BACKDROPS, COVERS } from '../lib/decor'
@@ -33,8 +34,8 @@ export function DecoratePanel({ book, up = false }: { book: Book; /** open upwar
 
   return (
     <div className="relative" ref={ref}>
-      <button className="btn btn-ghost" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        Decorate
+      <button className="icon-tool" aria-label="Decorate" data-tip="Decorate" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <Palette size={18} aria-hidden />
       </button>
       {open && (
         <div

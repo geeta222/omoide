@@ -1,3 +1,4 @@
+import { Pencil } from 'lucide-react'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { drawingUndo, INK_COLORS, INK_SIZES, undoDrawing, type InkTool } from '../lib/ink'
 import { peekPageDoc, subscribe } from '../lib/pageDocs'
@@ -19,15 +20,14 @@ export function DrawToggle({ disabled }: { disabled: boolean }) {
   useEffect(() => () => setTool(null), [setTool])
   return (
     <button
-      className={`glass flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm transition-colors hover:bg-bg2 ${tool ? 'ring-2 ring-accent' : ''}`}
+      className="icon-tool"
       aria-label="Draw"
       aria-pressed={!!tool}
       disabled={disabled}
-      title={disabled ? 'You can only look at this page' : tool ? 'Back to writing (Esc)' : 'Draw on the page'}
+      data-tip={disabled ? 'You can only look at this page' : tool ? 'Back to writing (Esc)' : 'Draw'}
       onClick={() => setTool(tool ? null : 'pen')}
     >
-      <span className="ink-dot" style={{ background: color }} aria-hidden />
-      <span className="hidden sm:inline">Draw</span>
+      <Pencil size={18} style={{ color: tool ? undefined : color }} aria-hidden />
     </button>
   )
 }
@@ -88,7 +88,7 @@ export function DrawPalette({ pageId }: { pageId: string | null }) {
   }, [tool, setTool, um])
 
   if (!tool) return null
-  const custom = !INK_COLORS.some((c) => c.id === color)
+  const custom = color !== INK_COLORS[0].id
 
   return (
     <div
@@ -115,7 +115,7 @@ export function DrawPalette({ pageId }: { pageId: string | null }) {
       </div>
       <span className="h-6 w-px bg-border" aria-hidden />
       <div role="radiogroup" aria-label="Ink colour" className="flex items-center gap-1">
-        {INK_COLORS.map((c) => (
+        {INK_COLORS.slice(0, 1).map((c) => (
           <button
             key={c.id}
             role="radio"

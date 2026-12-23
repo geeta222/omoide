@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { LASER_COLORS } from '../lib/laser'
 import { useBookUi } from '../store/bookUi'
@@ -37,39 +38,37 @@ export function LaserTool() {
   // Leaving the book puts the pen away.
   useEffect(() => () => setOn(false), [setOn])
 
-  const custom = !LASER_COLORS.some((c) => c.id === color)
+  const custom = color !== LASER_COLORS[0].id
 
   return (
     <div ref={boxRef} className="relative flex items-center">
-      <div className={`glass flex items-center rounded-full p-0.5 ${on ? 'ring-2 ring-accent' : ''}`}>
+      <div className="flex items-center">
         <button
-          className="flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-sm transition-colors hover:bg-bg2"
+          className="icon-tool"
           aria-label="Laser pen"
           aria-pressed={on}
           onClick={() => setOn(!on)}
-          title={on ? 'Put the laser pen away (Esc)' : 'Laser pen: draw a line that fades away'}
+          data-tip={on ? 'Put the laser pen away (Esc)' : 'Laser pen'}
         >
           <span className="laser-dot" style={{ '--laser': color } as React.CSSProperties} aria-hidden />
-          <span className="hidden sm:inline" aria-hidden>
-            Laser
-          </span>
         </button>
         <button
-          className="rounded-full px-1.5 py-1.5 text-xs text-muted transition-colors hover:bg-bg2"
+          className="icon-tool !w-5"
           aria-label="Laser colour"
+          data-tip="Laser colour"
           aria-haspopup="true"
           aria-expanded={picking}
           onClick={() => setPicking((p) => !p)}
         >
-          ▾
+          <ChevronDown size={14} aria-hidden />
         </button>
       </div>
 
       {picking && (
-        <div className="rise absolute bottom-full left-0 z-40 mb-2 w-56 rounded-2xl border border-border bg-paper p-3 shadow-xl">
+        <div className="tool-pop rise absolute bottom-full left-0 z-40 mb-2 w-56 rounded-2xl border border-border bg-paper p-3 shadow-xl">
           <p className="mb-2 text-xs font-semibold text-muted">Laser colour</p>
-          <div role="radiogroup" aria-label="Laser colour" className="grid grid-cols-6 gap-1.5">
-            {LASER_COLORS.map((c) => (
+          <div role="radiogroup" aria-label="Laser colour" className="flex gap-1.5">
+            {LASER_COLORS.slice(0, 1).map((c) => (
               <button
                 key={c.id}
                 role="radio"

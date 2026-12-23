@@ -121,7 +121,6 @@ function MoodLegend() {
       {MOODS.map((m) => (
         <li key={m.id} className="flex items-center gap-1.5">
           <span className="h-3 w-3 rounded-full" style={{ background: `var(--mood-${m.id})` }} aria-hidden />
-          <span aria-hidden>{m.emoji}</span>
           {m.label}
         </li>
       ))}
@@ -158,11 +157,6 @@ function Calendar({ y, m, days, books }: { y: number; m: number; days: Days; boo
         const cell = (
           <>
             <span className={`text-[0.7rem] ${date === todayIso ? 'font-bold text-accent' : 'text-muted'}`}>{i + 1}</span>
-            {mood && (
-              <span className="text-lg leading-none sm:text-xl" aria-hidden>
-                {mood.emoji}
-              </span>
-            )}
           </>
         )
         const style = mood ? ({ '--c': `var(--mood-${mood.id})` } as CSSProperties) : undefined
@@ -198,7 +192,7 @@ function MonthSummary({ y, m, days }: { y: number; m: number; days: Days }) {
   const mood = moodOf(top)!
   return (
     <p className="mt-4 text-sm">
-      Most days felt <span className="font-semibold">{mood.emoji} {mood.label.toLowerCase()}</span>{' '}
+      Most days felt <span className="font-semibold">{mood.label.toLowerCase()}</span>{' '}
       <span className="text-muted">
         ({n} of {inMonth.length} {inMonth.length === 1 ? 'day' : 'days'} you wrote)
       </span>
@@ -273,7 +267,7 @@ function MonthlyMix({ endY, endM, days }: { endY: number; endM: number; days: Da
                     mo.counts[x.id] ? (
                       <span key={x.id} className={`flex items-center gap-1.5 ${hover.mood === x.id ? 'font-semibold' : ''}`}>
                         <span className="h-2.5 w-2.5 rounded-full" style={{ background: `var(--mood-${x.id})` }} aria-hidden />
-                        {x.emoji} {x.label}: {nDays(mo.counts[x.id])}
+                        {x.label}: {nDays(mo.counts[x.id])}
                       </span>
                     ) : null,
                   )}

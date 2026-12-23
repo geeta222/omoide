@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { ChevronLeft, ChevronRight, Flower2, Leaf, Library, Plus, X } from 'lucide-react'
 import { Backdrop, useBackdropImage } from '../components/Backdrop'
 import { BookCover } from '../components/BookCover'
 import { CutoutEditor } from '../components/CutoutEditor'
@@ -9,13 +10,13 @@ import { DiarySettings } from '../components/DiarySettings'
 import { DrawPalette, DrawToggle } from '../components/DrawTool'
 import { Dustbin } from '../components/Dustbin'
 import { LaserTool } from '../components/LaserTool'
-import { NavArrows } from '../components/NavArrows'
 import { FlipBook, TWO_PAGE_MIN_WIDTH, type FlipBookHandle } from '../components/FlipBook'
 import { SpreadInk } from '../components/InkLayer'
 import { pictureIn } from '../components/PageEditor'
 import { SharePanel } from '../components/SharePanel'
 import { StickerTray } from '../components/StickerTray'
 import { StylePanel } from '../components/StylePanel'
+import { ToolBlind } from '../components/ToolBlind'
 import { UnlockForm } from '../components/UnlockForm'
 import { ApiError, type Book, type Page, type ThemeId } from '../lib/api'
 import { localToday, styleOf } from '../lib/dates'
@@ -95,7 +96,13 @@ function useBoxSize(active: boolean) {
   useLayoutEffect(() => {
     const el = ref.current
     if (!active || !el) return
-    const read = () => setSize({ w: Math.floor(el.clientWidth), h: Math.floor(el.clientHeight) })
+    const read = () => {
+      // The space inside the padding (the padding keeps room for Close book and the bin).
+      const cs = getComputedStyle(el)
+      const w = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
+      const h = el.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)
+      setSize({ w: Math.floor(w), h: Math.floor(h) })
+    }
     read()
     let t: ReturnType<typeof setTimeout>
     const ro = new ResizeObserver(() => {
@@ -489,9 +496,9 @@ export function BookRoute() {
           <UnlockForm bookId={bookId} onUnlocked={open} />
         )}
 
-        <div className="flex flex-wrap items-center justify-center gap-2">
-          <button className="btn btn-ghost" onClick={() => navigate('/')}>
-            Back to shelf
+        <div className="glass flex flex-wrap items-center justify-center gap-1 rounded-2xl p-1">
+          <button className="icon-tool" onClick={() => navigate('/')} aria-label="Back to shelf" data-tip="Back to shelf">
+            <Library size={18} aria-hidden />
           </button>
           <DecoratePanel book={book.data} up />
           {owner && <ThemeSwitch value={book.data.theme} onChange={(t) => updateBook.mutate({ theme: t })} />}
@@ -517,44 +524,66 @@ export function BookRoute() {
       className={`fixed inset-0 z-20 flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] ${backdrop.image ? 'has-backdrop' : ''}`}
     >
       <Backdrop image={backdrop.image} pixel={backdrop.pixel} />
-      {/* Two fixed rows, so the header's height never changes while you write: the book's size
-          follows it, and a resized book rebuilds its pages (and loses your cursor). */}
-      <header className={`${phase === 'closing' ? 'bars-out' : 'bars-in'} relative z-30 flex flex-col gap-1.5 px-3 py-1.5`}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <NavArrows />
-            <button className="btn btn-ghost" onClick={close}>
-              Close book
-            </button>
-            <h1 className="font-heading truncate text-2xl">{book.data.title}</h1>
+      {/* On screen: just the book, Close book (top left) and the dustbin (bottom right). Every
+          other tool hangs in a blind at the top right, pulled down by its cord. The tools float
+          over the book, so its size never changes (a resized book rebuilds its pages). */}
+      <div className={`${phase === 'closing' ? 'bars-out' : 'bars-in'} fixed top-2 left-2 z-[60] flex flex-col items-start gap-2`}>
+        <button className="icon-tool on-glass" onClick={close} aria-label="Close book" data-tip="Close book" data-tip-side="right">
+          <X size={19} aria-hidden />
+        </button>
+        {/* Friends coming and going never move anything. */}
+        <Presence people={here} />
+      </div>
+
+      <div className={`${phase === 'closing' ? 'bars-out' : 'bars-in'} relative z-[70]`}>
+        <ToolBlind>
+          <div className="tool-blind-row">
+            <span className="min-w-0 flex-1 truncate px-1 font-heading text-base">{book.data.title}</span>
             {!owner && (
-              <span className="shrink-0 rounded-full bg-bg2 px-2 py-0.5 text-xs text-muted">
+              <span className="shrink-0 rounded-full bg-bg2 px-2 py-0.5 text-[0.65rem] text-muted">
                 {activePage?.role === 'read' ? 'Read only' : `${book.data.owner_name ?? 'A friend'}’s diary`}
               </span>
             )}
           </div>
           {activePage && activePage.role !== 'read' && <StylePanel bookId={bookId} page={activePage} />}
-        </div>
-        <div className="relative flex items-center gap-2">
-          <DecoratePanel book={book.data} />
-          {owner && <ThemeSwitch value={book.data.theme} onChange={(t) => updateBook.mutate({ theme: t })} />}
-          <SharePanel
-            book={book.data}
-            page={activePage}
-            pageNumber={pageNumber}
-            onRemoved={() => setUpkeepRun((n) => n + 1)}
-          />
-          {owner && <DiarySettings book={book.data} />}
-          {/* Taken out of the flow: friends coming and going never move anything. */}
-          <div className="pointer-events-none absolute top-1/2 right-0 -translate-y-1/2">
-            <Presence people={here} />
+          <div className="tool-blind-row">
+            <LaserTool />
+            <DrawToggle disabled={!activeWritable} />
+            <StickerTray pageId={activePage?.id ?? null} disabled={!activeWritable} />
           </div>
-        </div>
-      </header>
+          <nav className="tool-blind-row" aria-label="Turn pages">
+            <button className="icon-tool" onClick={() => flipRef.current?.prev()} disabled={atStart} aria-label="Previous" data-tip="Previous page">
+              <ChevronLeft size={19} aria-hidden />
+            </button>
+            <button className="icon-tool" onClick={() => flipRef.current?.next()} disabled={atEnd} aria-label="Next" data-tip="Next page">
+              <ChevronRight size={19} aria-hidden />
+            </button>
+            {canWriteBook && (
+              <button className="icon-tool" onClick={addSpread} disabled={addPage.isPending} aria-label="Add two pages" data-tip="Add two pages">
+                <Plus size={19} aria-hidden />
+              </button>
+            )}
+            {/* Shown here; read out by the hidden live line below. */}
+            <span
+              className="tool-blind-label ml-auto"
+              data-label={visible.length === 2 ? `${spreadStart + 1}–${spreadStart + 2} of ${list.length}` : `${Math.min(spreadStart + 1, list.length)} of ${list.length}`}
+              aria-hidden
+            />
+          </nav>
+          <div className="tool-blind-row">
+            {owner && <ThemeSwitch value={book.data.theme} onChange={(t) => updateBook.mutate({ theme: t })} />}
+            <SharePanel book={book.data} page={activePage} pageNumber={pageNumber} onRemoved={() => setUpkeepRun((n) => n + 1)} />
+            {owner && <DiarySettings book={book.data} />}
+          </div>
+        </ToolBlind>
+      </div>
+      <p className="sr-only" aria-live="polite">
+        {pageLabel}
+      </p>
 
       <div
         ref={stageRef}
-        className={`relative flex min-h-0 flex-1 items-center justify-center px-1 ${
+        className={`relative flex min-h-0 flex-1 items-center justify-center px-1 pt-12 pb-14 sm:px-14 sm:py-2 ${
           fromCover ? '' : phase === 'closing' ? 'book-zoom-out' : 'book-zoom-in'
         }`}
       >
@@ -574,54 +603,24 @@ export function BookRoute() {
               onOrientation={() => {}}
             />
             <SpreadInk />
-            {/* Curled-up corners: tap one to turn the page, like lifting a real one. */}
-            {!atStart && (
-              <button className="page-corner is-prev" onClick={() => flipRef.current?.prev()} aria-label="Turn back a page" title="Previous page" />
-            )}
-            {!atEnd && (
-              <button className="page-corner is-next" onClick={() => flipRef.current?.next()} aria-label="Turn the page" title="Next page" />
-            )}
           </div>
         ) : fromCover ? null : (
           <p className="p-10 text-center text-muted">Getting the pages ready…</p>
         )}
       </div>
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-[calc(3.6rem+env(safe-area-inset-bottom))] z-40 flex justify-center px-2">
+      <div className="pointer-events-none absolute inset-x-0 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-40 flex justify-center px-2">
         <div className="pointer-events-auto">
           <DrawPalette pageId={activePage?.id ?? null} />
         </div>
       </div>
       <CutoutEditor />
 
-      <footer className={`${phase === 'closing' ? 'bars-out' : 'bars-in'} relative z-[60] flex items-center justify-between gap-2 px-3 py-1.5`}>
-        <div className="flex items-center gap-1.5">
-          <LaserTool />
-          <DrawToggle disabled={!activeWritable} />
-          <StickerTray pageId={activePage?.id ?? null} disabled={!activeWritable} />
-        </div>
-        <nav className="flex flex-wrap items-center justify-center gap-2 sm:gap-3" aria-label="Turn pages">
-          <button className="btn btn-ghost" onClick={() => flipRef.current?.prev()} disabled={atStart}>
-            Previous
-          </button>
-          <span className="min-w-[10rem] text-center text-sm text-muted" aria-live="polite">
-            {pageLabel}
-          </span>
-          <button className="btn btn-ghost" onClick={() => flipRef.current?.next()} disabled={atEnd}>
-            Next
-          </button>
-          {canWriteBook && (
-            <button className="btn btn-primary" onClick={addSpread} disabled={addPage.isPending}>
-              Add two pages
-            </button>
-          )}
-        </nav>
-        {owner ? (
+      {owner && (
+        <div className={`${phase === 'closing' ? 'bars-out' : 'bars-in'} fixed right-2 bottom-[calc(0.5rem+env(safe-area-inset-bottom))] z-[60]`}>
           <Dustbin pages={visible.map((p) => binPage(list, list.indexOf(p), twoPages))} calm={calm} onTear={(ids) => throwAway.mutateAsync(ids)} />
-        ) : (
-          <span className="w-12" aria-hidden />
-        )}
-      </footer>
+        </div>
+      )}
     </div>
   )
 }
@@ -637,38 +636,42 @@ function Presence({ people }: { people: { id: string; name: string; color: strin
         ? `${names[0]} and ${names[1]} are here`
         : `${names[0]} and ${names.length - 1} others are here`
   return (
-    <span className="presence rise flex shrink-0 items-center gap-1.5 rounded-full bg-paper/80 px-2.5 py-1 text-xs shadow-sm" aria-live="polite">
-      <span className="flex -space-x-1">
-        {people.slice(0, 3).map((p) => (
-          <span
-            key={p.id}
-            className="grid h-5 w-5 place-items-center rounded-full text-[0.6rem] font-bold text-white ring-2 ring-paper"
-            style={{ background: p.color }}
-            aria-hidden
-          >
-            {p.name.slice(0, 1).toUpperCase()}
-          </span>
-        ))}
+    // Small faces under Close book; point at one for the name.
+    <div className="presence rise flex flex-col items-center gap-1">
+      {people.slice(0, 4).map((p) => (
+        <span
+          key={p.id}
+          className="grid h-7 w-7 place-items-center rounded-full text-xs font-bold text-white shadow ring-2 ring-paper"
+          style={{ background: p.color }}
+          data-tip={`${p.name} is here`}
+          data-tip-side="right"
+          aria-hidden
+        >
+          {p.name.slice(0, 1).toUpperCase()}
+        </span>
+      ))}
+      <span className="sr-only" aria-live="polite">
+        {text}
       </span>
-      {text}
-    </span>
+    </div>
   )
 }
 
 function ThemeSwitch({ value, onChange }: { value: ThemeId; onChange: (t: ThemeId) => void }) {
+  const icon = { sakura: <Flower2 size={18} aria-hidden />, autumn: <Leaf size={18} aria-hidden /> } as Record<string, ReactNode>
   return (
-    <div role="radiogroup" aria-label="Book theme" className="glass flex gap-1 rounded-full p-1">
+    <div role="radiogroup" aria-label="Book theme" className="flex gap-0.5">
       {THEME_LIST.map((t) => (
         <button
           key={t.id}
           role="radio"
           aria-checked={value === t.id}
+          aria-label={t.name}
+          data-tip={`${t.name} theme`}
           onClick={() => onChange(t.id)}
-          className={`rounded-full px-3 py-1.5 text-sm transition-colors ${
-            value === t.id ? 'bg-accent text-accent-ink' : 'text-ink hover:bg-bg2'
-          }`}
+          className="icon-tool"
         >
-          {t.name}
+          {icon[t.id] ?? t.name.slice(0, 1)}
         </button>
       ))}
     </div>

@@ -1,8 +1,16 @@
 import { expect, test, type Page } from '@playwright/test'
 
+/** Pull the tools cord, unless the tools are already down (they roll up after each pick). */
+async function pullTools(page: Page) {
+  await page.waitForTimeout(250) // let a roll-up from the last pick finish
+  const cord = page.getByRole('button', { name: 'Tools' })
+  if ((await cord.getAttribute('aria-expanded')) !== 'true') await cord.click()
+  await expect(cord).toHaveAttribute('aria-expanded', 'true')
+}
+
+
 /**
  * The open book as one surface, in a real browser:
- * - back / forward arrows between the shelf and a diary;
  * - letter styling: bold, italic, underline, size steps and colour;
  * - a line drawn across the fold lands on both pages, and one undo takes both halves back;
  * - a sticker dragged over the fold moves to the facing page;
@@ -34,14 +42,7 @@ test('the open book works as one surface', async ({ page }) => {
   page.on('pageerror', (e) => errors.push(e.message))
   await signUp(page)
 
-  // Back and forward between the shelf and the diary.
   await page.getByRole('link', { name: /My Diary/ }).first().click()
-  await expect(page).toHaveURL(/\/books\//)
-  await page.getByRole('button', { name: 'Back', exact: true }).first().click()
-  await expect(page).toHaveURL(/\/$/)
-  await page.getByRole('button', { name: 'Forward', exact: true }).first().click()
-  await expect(page).toHaveURL(/\/books\//)
-
   await page.getByRole('button', { name: 'Open My Diary' }).click()
   const text = page.locator('.diary-text').first()
   await expect(text).toBeVisible()
@@ -52,16 +53,24 @@ test('the open book works as one surface', async ({ page }) => {
   await page.keyboard.down('Shift')
   for (let i = 0; i < 'good day.'.length; i++) await page.keyboard.press('ArrowLeft')
   await page.keyboard.up('Shift')
+  await pullTools(page)
   await page.getByRole('button', { name: /^Bold/ }).click()
+  await pullTools(page)
   await page.getByRole('button', { name: /^Bigger letters/ }).click()
+  await pullTools(page)
   await page.getByRole('button', { name: /^Bigger letters/ }).click()
+  await pullTools(page)
   await page.getByRole('button', { name: 'Letter colour' }).click()
-  await page.getByRole('radio', { name: 'Red' }).click()
+  await page.getByLabel('Pick any colour').fill('#c8322d')
   await expect(text.locator('strong').first()).toContainText('good day')
   await expect(text.locator('span[data-size="1.3em"]').first()).toContainText('good day')
-  await expect(text.locator('span[style*="--ink-red"]').first()).toContainText('good day')
+  const red = text.locator('span[style*="color"]').filter({ hasText: 'good day' }).first()
+  await expect(red).toHaveCSS('color', 'rgb(200, 50, 45)')
+  await expect(text.locator('span[style*="color"]').filter({ hasText: 'Today' })).toHaveCount(0) // only the picked words
   await page.keyboard.press('End')
+  await pullTools(page)
   await page.getByRole('button', { name: /^Italic/ }).click()
+  await pullTools(page)
   await page.getByRole('button', { name: /^Underline/ }).click()
   await page.keyboard.type(' It rained.')
   await expect(text.locator('em u, u em').first()).toContainText('It rained')
@@ -70,6 +79,7 @@ test('the open book works as one surface', async ({ page }) => {
   const layers = page.getByTestId('ink-layer')
   const left = (await layers.nth(0).boundingBox())!
   const right = (await layers.nth(1).boundingBox())!
+  await pullTools(page)
   await page.getByRole('button', { name: 'Draw' }).click()
   await drag(page, { x: left.x + left.width * 0.6, y: left.y + left.height * 0.5 }, { x: right.x + right.width * 0.4, y: right.y + right.height * 0.55 })
   await expect(layers.nth(0).locator('path')).toHaveCount(1)
@@ -81,6 +91,7 @@ test('the open book works as one surface', async ({ page }) => {
 
   // A sticker dragged over the fold moves onto the right page.
   await text.click()
+  await pullTools(page)
   await page.getByRole('button', { name: 'Stickers' }).click()
   await page.getByRole('button', { name: 'Glass heart sticker' }).click()
   await page.keyboard.press('Escape')
@@ -94,9 +105,11 @@ test('the open book works as one surface', async ({ page }) => {
   await expect(sticker).toHaveCount(0)
 
   // Tear out page 2: it shares a sheet with page 3, so both go.
+  await pullTools(page)
   await page.getByRole('button', { name: 'Add two pages' }).click()
   await expect(page.getByText(/of 4$/)).toBeVisible({ timeout: 10_000 })
-  await page.getByRole('button', { name: 'Turn back a page' }).click()
+  await pullTools(page)
+  await page.getByRole('button', { name: 'Previous', exact: true }).click()
   await expect(page.getByText(/^Pages 1 and 2 of 4$/)).toBeVisible({ timeout: 10_000 })
   await page.getByRole('button', { name: 'Tear out a page' }).click()
   await page.getByRole('button', { name: 'Right page (2)' }).click()

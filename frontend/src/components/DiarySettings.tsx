@@ -1,11 +1,14 @@
+import { Settings } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { Book } from '../lib/api'
 import { useSetLock, useUpdateBook } from '../lib/hooks'
+import { useRollUp } from './ToolBlind'
 
 /** Name your diary, and set / change / remove its lock code. */
 export function DiarySettings({ book }: { book: Book }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
+  const rollUp = useRollUp()
 
   useEffect(() => {
     if (!open) return
@@ -19,30 +22,40 @@ export function DiarySettings({ book }: { book: Book }) {
     }
   }, [open])
 
+  // After a save, show "Saved." for a moment, then put everything away.
+  const done = () =>
+    setTimeout(() => {
+      setOpen(false)
+      rollUp?.()
+    }, 1400)
+
   return (
     <div className="relative" ref={ref}>
-      <button className="btn btn-ghost" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        Diary settings
+      <button className="icon-tool" aria-label="Diary settings" data-tip="Diary settings" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <Settings size={18} aria-hidden />
       </button>
       {open && (
-        <div className="rise absolute top-full right-0 z-40 mt-2 w-[min(92vw,22rem)] space-y-4 rounded-2xl border border-border bg-paper p-4 text-sm shadow-xl">
-          <NameForm book={book} />
+        <div
+          data-keep-open
+          className="tool-pop rise absolute top-full right-0 z-40 mt-2 w-[min(92vw,22rem)] space-y-4 rounded-2xl border border-border bg-paper p-4 text-sm shadow-xl"
+        >
+          <NameForm book={book} onDone={done} />
           <hr className="border-border" />
-          <LockForm book={book} />
+          <LockForm book={book} onDone={done} />
         </div>
       )}
     </div>
   )
 }
 
-function NameForm({ book }: { book: Book }) {
+function NameForm({ book, onDone }: { book: Book; onDone: () => void }) {
   const [title, setTitle] = useState(book.title)
   const update = useUpdateBook(book.id)
   const trimmed = title.trim()
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (trimmed && trimmed !== book.title) update.mutate({ title: trimmed })
+    if (trimmed && trimmed !== book.title) update.mutate({ title: trimmed }, { onSuccess: onDone })
   }
 
   return (
@@ -68,7 +81,7 @@ function NameForm({ book }: { book: Book }) {
   )
 }
 
-function LockForm({ book }: { book: Book }) {
+function LockForm({ book, onDone }: { book: Book; onDone: () => void }) {
   const [current, setCurrent] = useState('')
   const [forgot, setForgot] = useState(false)
   const [code, setCode] = useState('')
@@ -97,6 +110,7 @@ function LockForm({ book }: { book: Book }) {
         onSuccess: () => {
           reset()
           setMessage(book.locked ? 'Code changed.' : 'Diary locked. It will ask for this code when opened.')
+          onDone()
         },
         onError: (err) => setMessage(err.message),
       },
@@ -111,6 +125,7 @@ function LockForm({ book }: { book: Book }) {
         onSuccess: () => {
           reset()
           setMessage('Lock removed.')
+          onDone()
         },
         onError: (err) => setMessage(err.message),
       },

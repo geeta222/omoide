@@ -1,3 +1,4 @@
+import { AArrowDown, AArrowUp, Bold, Italic, Underline } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { editorFor, useEditorTick } from '../lib/editors'
 import { cleanColor, colorValue, DEFAULT_SIZE, stepSize, TEXT_COLORS, TEXT_SIZES } from '../lib/textStyle'
@@ -37,27 +38,25 @@ export function TextTools({ pageId }: { pageId: string }) {
   const run = (fn: (e: NonNullable<typeof editor>) => void) => editor && fn(editor)
 
   return (
-    <div className="flex items-center gap-1" role="toolbar" aria-label="Text style">
+    <div className="flex flex-wrap items-center gap-0.5" role="group" aria-label="Text style">
       <Tool label="Bold (Ctrl+B)" on={!!editor?.isActive('bold')} disabled={!ready} onClick={() => run((e) => e.chain().focus().toggleBold().run())}>
-        <span className="font-bold">B</span>
+        <Bold size={17} strokeWidth={2.4} aria-hidden />
       </Tool>
       <Tool label="Italic (Ctrl+I)" on={!!editor?.isActive('italic')} disabled={!ready} onClick={() => run((e) => e.chain().focus().toggleItalic().run())}>
-        <span className="font-heading italic">I</span>
+        <Italic size={17} aria-hidden />
       </Tool>
       <Tool label="Underline (Ctrl+U)" on={!!editor?.isActive('underline')} disabled={!ready} onClick={() => run((e) => e.chain().focus().toggleUnderline().run())}>
-        <span className="underline underline-offset-2">U</span>
+        <Underline size={17} aria-hidden />
       </Tool>
-
-      <span className="mx-1 h-5 w-px bg-border" aria-hidden />
 
       <Tool
         label="Smaller letters (Ctrl+Shift+<)"
         disabled={!ready || size === TEXT_SIZES[0]}
         onClick={() => run((e) => e.chain().focus().setTextSize(stepSize(size, -1)).run())}
       >
-        <span className="text-[0.8em]">A−</span>
+        <AArrowDown size={18} aria-hidden />
       </Tool>
-      <span className="w-10 text-center text-xs tabular-nums text-muted" aria-live="polite" title="Letter size">
+      <span className="w-9 text-center text-[0.7rem] tabular-nums text-muted" aria-live="polite" title="Letter size">
         {Math.round(parseFloat(size) * 100)}%
       </span>
       <Tool
@@ -65,10 +64,8 @@ export function TextTools({ pageId }: { pageId: string }) {
         disabled={!ready || size === TEXT_SIZES[TEXT_SIZES.length - 1]}
         onClick={() => run((e) => e.chain().focus().setTextSize(stepSize(size, 1)).run())}
       >
-        <span className="text-[1.1em]">A+</span>
+        <AArrowUp size={18} aria-hidden />
       </Tool>
-
-      <span className="mx-1 h-5 w-px bg-border" aria-hidden />
 
       <div className="relative" ref={boxRef}>
         <Tool label="Letter colour" on={colorsOpen} disabled={!ready} onClick={() => setColorsOpen((o) => !o)} expanded={colorsOpen}>
@@ -81,10 +78,12 @@ export function TextTools({ pageId }: { pageId: string }) {
           <div
             role="dialog"
             aria-label="Letter colour"
-            className="rise absolute top-full left-1/2 z-40 mt-2 w-56 -translate-x-1/2 rounded-2xl border border-border bg-paper p-3 shadow-xl"
+            className="tool-pop rise absolute top-full left-1/2 z-40 mt-2 w-max -translate-x-1/2 rounded-2xl border border-border bg-paper p-3 shadow-xl"
           >
-            <div role="radiogroup" aria-label="Ink colours" className="grid grid-cols-5 gap-2">
-              {TEXT_COLORS.map((c) => {
+            {/* One choice (the page's own ink) and a chooser for any colour at all. */}
+            <div className="flex items-center justify-between gap-3">
+            <div role="radiogroup" aria-label="Ink colours" className="flex gap-2">
+              {TEXT_COLORS.slice(0, 1).map((c) => {
                 const value = c.day ? colorValue(c.id) : null
                 const on = value === color || (!value && !color)
                 return (
@@ -106,16 +105,17 @@ export function TextTools({ pageId }: { pageId: string }) {
                 )
               })}
             </div>
-            <label className="mt-3 flex items-center justify-between gap-2 text-xs text-muted">
+            <label className="flex items-center gap-2 text-xs text-muted">
               Any colour
               <input
                 type="color"
                 aria-label="Pick any colour"
-                className="h-8 w-12 cursor-pointer rounded border border-border bg-transparent"
+                className={`h-8 w-12 cursor-pointer rounded border-2 bg-transparent ${color ? 'border-accent' : 'border-border'}`}
                 value={color && !named ? color : '#2a2a2e'}
                 onChange={(e) => editor.chain().focus().setTextColor(e.target.value).run()}
               />
             </label>
+            </div>
           </div>
         )}
       </div>
@@ -141,9 +141,9 @@ function Tool({
   return (
     <button
       type="button"
-      className={`text-tool ${on ? 'is-on' : ''}`}
+      className={`icon-tool ${on ? 'is-on' : ''}`}
       aria-label={label}
-      title={label}
+      data-tip={label}
       aria-pressed={expanded === undefined ? !!on : undefined}
       aria-expanded={expanded}
       disabled={disabled}

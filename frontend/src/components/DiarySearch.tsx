@@ -77,7 +77,7 @@ export function DiarySearch() {
                   data-testid="search-hit"
                 >
                   <span className="flex items-center gap-2 text-xs text-muted">
-                    <span title={mood.label}>{mood.emoji}</span>
+                    <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: `var(--mood-${mood.id})` }} title={mood.label} role="img" aria-label={mood.label} />
                     {new Date(`${h.page.date}T00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })} ·{' '}
                     {title(h.page.bookId)}
                   </span>

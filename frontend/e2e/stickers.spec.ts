@@ -1,5 +1,14 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test'
 
+/** Pull the tools cord, unless the tools are already down (they roll up after each pick). */
+async function pullTools(page: Page) {
+  await page.waitForTimeout(250) // let a roll-up from the last pick finish
+  const cord = page.getByRole('button', { name: 'Tools' })
+  if ((await cord.getAttribute('aria-expanded')) !== 'true') await cord.click()
+  await expect(cord).toHaveAttribute('aria-expanded', 'true')
+}
+
+
 /**
  * Milestone 2, in real browsers:
  * - drawing with pen, highlighter and eraser, with undo, synced live and kept after a reload;
@@ -35,6 +44,7 @@ async function openBook(page: Page) {
 }
 
 async function invite(owner: Page, access: 'Read only' | 'Read + write') {
+  await pullTools(owner)
   await owner.getByRole('button', { name: 'Share', exact: true }).click()
   await owner.getByRole('radio', { name: access }).click()
   await owner.getByRole('button', { name: 'Make invite link' }).click()
@@ -101,9 +111,10 @@ test('draw and stick stickers together, live, encrypted, and kept after a reload
 
   // ---- drawing ----
   await aiko.page.locator('.diary-text').first().click() // page 1 is the one being decorated
+  await pullTools(aiko.page)
   await aiko.page.getByRole('button', { name: 'Draw' }).click()
   const tools = aiko.page.getByRole('toolbar', { name: 'Drawing tools' })
-  await tools.getByRole('radio', { name: 'Pink' }).click()
+  await tools.getByLabel('Any ink colour').fill('#d94b7b')
   await drag(aiko.page, [0.15, 0.3], [0.8, 0.35])
   await tools.getByRole('radio', { name: 'Highlighter' }).click()
   await drag(aiko.page, [0.15, 0.5], [0.8, 0.5])
@@ -120,7 +131,7 @@ test('draw and stick stickers together, live, encrypted, and kept after a reload
   await expect(meiInk).toHaveCount(2)
   await shot(aiko.page, 'drawing')
   await aiko.page.getByRole('button', { name: 'Done' }).click()
-  await expect(aiko.page.getByRole('button', { name: 'Draw', pressed: false })).toBeVisible()
+  await expect(aiko.page.getByRole('button', { name: 'Draw', pressed: false, includeHidden: true })).toHaveCount(1)
 
   // Writing still works with drawing on the page.
   await aiko.page.locator('.diary-text').first().click()
@@ -128,6 +139,7 @@ test('draw and stick stickers together, live, encrypted, and kept after a reload
   await expect(mei.page.locator('.diary-text').first()).toContainText('A cherry day.')
 
   // ---- starter-pack stickers ----
+  await pullTools(aiko.page)
   await aiko.page.getByRole('button', { name: 'Stickers' }).click()
   await shot(aiko.page, 'tray')
   await aiko.page.getByRole('button', { name: 'Cherries sticker' }).click()
@@ -156,6 +168,7 @@ test('draw and stick stickers together, live, encrypted, and kept after a reload
   await expect.poll(async () => (await aikoSticker.boundingBox())!.width).toBeGreaterThan(widthBefore + 10)
 
   // A second sticker, then peel it off again.
+  await pullTools(aiko.page)
   await aiko.page.getByRole('button', { name: 'Stickers' }).click()
   await aiko.page.getByRole('button', { name: 'Jelly star sticker' }).click()
   await expect(meiSticker).toHaveCount(2)
@@ -214,6 +227,7 @@ test('draw and stick stickers together, live, encrypted, and kept after a reload
   expect(stored.text).not.toMatch(/RIFF|WEBP|PNG/)
 
   // It's in "My stickers" to use again.
+  await pullTools(aiko.page)
   await aiko.page.getByRole('button', { name: 'Stickers' }).click()
   await aiko.page.getByRole('tab', { name: 'My stickers' }).click()
   await expect(aiko.page.getByRole('button', { name: 'Your sticker' })).toHaveCount(1)
@@ -234,8 +248,10 @@ test('a read-only friend sees drawings and stickers but cannot change them', asy
   await aiko.page.getByRole('link', { name: /My Diary/ }).first().click()
   await openBook(aiko.page)
   await aiko.page.locator('.diary-text').first().click()
+  await pullTools(aiko.page)
   await aiko.page.getByRole('button', { name: 'Stickers' }).click()
   await aiko.page.getByRole('button', { name: 'Glass heart sticker' }).click()
+  await pullTools(aiko.page)
   await aiko.page.getByRole('button', { name: 'Draw' }).click()
   await drag(aiko.page, [0.2, 0.2], [0.7, 0.25])
   await aiko.page.getByRole('button', { name: 'Done' }).click()
@@ -245,8 +261,8 @@ test('a read-only friend sees drawings and stickers but cannot change them', asy
   await openBook(kai.page)
   await expect(firstPage(kai.page).getByRole('img', { name: 'Glass heart sticker' })).toBeVisible()
   await expect(firstPage(kai.page).locator('[data-testid="ink-layer"] path')).toHaveCount(1)
-  await expect(kai.page.getByRole('button', { name: 'Draw' })).toBeDisabled()
-  await expect(kai.page.getByRole('button', { name: 'Stickers' })).toBeDisabled()
+  await expect(kai.page.getByRole('button', { name: 'Draw', includeHidden: true })).toBeDisabled()
+  await expect(kai.page.getByRole('button', { name: 'Stickers', includeHidden: true })).toBeDisabled()
   // Stickers can't be picked up.
   await expect(firstPage(kai.page).getByRole('button', { name: 'Glass heart sticker' })).toHaveCount(0)
 })

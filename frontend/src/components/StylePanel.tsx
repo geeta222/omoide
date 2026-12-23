@@ -1,3 +1,4 @@
+import { Type } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { FontId, Page } from '../lib/api'
 import { FONT_FALLBACK, FONTS, getFont, inkHex, loadFont } from '../lib/fonts'
@@ -52,13 +53,14 @@ export function StylePanel({ bookId, page }: { bookId: string; page: Page | unde
   }
 
   return (
-    <div className="glass relative z-30 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-2xl px-3 py-2 text-sm">
-      <span className="hidden text-xs text-muted sm:inline">Page {page.position}</span>
-
+    <>
+    <div className="tool-blind-row">
       {/* font picker */}
       <div className="relative" ref={menuRef}>
         <button
-          className="btn btn-ghost min-w-[9.5rem] justify-between"
+          className="icon-tool"
+          aria-label={`Font: ${current.label}`}
+          data-tip={`Font: ${current.label}`}
           aria-haspopup="listbox"
           aria-expanded={fontsOpen}
           onClick={() => {
@@ -66,14 +68,13 @@ export function StylePanel({ bookId, page }: { bookId: string; page: Page | unde
             setFontsOpen((o) => !o)
           }}
         >
-          <span style={{ fontFamily: `${current.family}, ${FONT_FALLBACK}`, fontSize: '1.15em' }}>{current.label}</span>
-          <span aria-hidden>▾</span>
+          <Type size={18} aria-hidden />
         </button>
         {fontsOpen && (
           <div
             role="listbox"
             aria-label="Handwriting font"
-            className="absolute top-full left-1/2 z-30 border border-border bg-paper mt-2 w-72 -translate-x-1/2 rounded-2xl p-2 shadow-xl"
+            className="tool-pop absolute top-full left-1/2 z-30 border border-border bg-paper mt-2 w-72 -translate-x-1/2 rounded-2xl p-2 shadow-xl"
             onPointerLeave={() => setPreviewFont(null)}
           >
             {FONTS.map((f) => (
@@ -108,11 +109,14 @@ export function StylePanel({ bookId, page }: { bookId: string; page: Page | unde
         )}
       </div>
 
-      {/* bold, italic, underline, size and colour for the letters you pick */}
-      <TextTools pageId={page.id} />
-
       {/* paper */}
       <PaperPicker bookId={bookId} page={page} />
+      <span className="tool-blind-label ml-auto" data-label={`Page ${page.position}`} />
     </div>
+    {/* bold, italic, underline, size and colour for the letters you pick */}
+    <div className="tool-blind-row">
+      <TextTools pageId={page.id} />
+    </div>
+    </>
   )
 }

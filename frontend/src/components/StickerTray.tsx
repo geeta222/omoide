@@ -60,26 +60,25 @@ export function StickerTray({ pageId, disabled }: { pageId: string | null; disab
   return (
     <div ref={boxRef} className="sticker-tray relative flex items-center">
       <button
-        className={`glass flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm transition-colors hover:bg-bg2 ${open ? 'ring-2 ring-accent' : ''}`}
+        className="icon-tool"
         aria-label="Stickers"
         aria-expanded={open}
         aria-haspopup="dialog"
         disabled={disabled}
-        title={disabled ? 'You can only look at this page' : 'Stickers'}
+        data-tip={disabled ? 'You can only look at this page' : 'Stickers'}
         onClick={() => {
           setError(null)
           setOpen((o) => !o)
         }}
       >
-        <img src={packUrl('glass-heart')} alt="" className="h-4 w-4" aria-hidden />
-        <span className="hidden sm:inline">Stickers</span>
+        <img src={packUrl('glass-heart')} alt="" className="h-5 w-5" aria-hidden />
       </button>
 
       {open && (
         <div
           role="dialog"
           aria-label="Stickers"
-          className="rise absolute bottom-full left-0 z-40 mb-2 w-[min(22rem,calc(100vw-1.5rem))] rounded-2xl border border-border bg-paper p-3 shadow-xl"
+          className="tool-pop rise absolute bottom-full left-0 z-40 mb-2 w-[min(22rem,calc(100vw-1.5rem))] rounded-2xl border border-border bg-paper p-3 shadow-xl"
         >
           <div role="tablist" aria-label="Sticker collections" className="mb-3 flex gap-1 rounded-full bg-bg2 p-1">
             {(

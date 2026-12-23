@@ -35,20 +35,19 @@ export function PaperPicker({ bookId, page }: { bookId: string; page: Page }) {
   return (
     <div className="relative" ref={ref}>
       <button
-        className="btn btn-ghost gap-2"
+        className="icon-tool"
         aria-haspopup="true"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
         aria-label={`Paper style: ${current.label}`}
+        data-tip={`Paper: ${current.label}`}
       >
-        <span className={`paper paper-swatch paper-${current.id} is-left w-5 border border-border`} aria-hidden>
+        <span className={`paper paper-swatch paper-${current.id} is-left w-4 border border-border`} aria-hidden>
           <span className="paper-body block flex-1" />
         </span>
-        <span>{current.label}</span>
-        <span aria-hidden>▾</span>
       </button>
       {open && (
-        <div className="rise absolute top-full left-1/2 z-40 mt-2 w-[min(92vw,26rem)] -translate-x-1/2 rounded-2xl border border-border bg-paper p-3 shadow-xl">
+        <div className="tool-pop rise absolute top-full left-1/2 z-40 mt-2 w-[min(92vw,26rem)] -translate-x-1/2 rounded-2xl border border-border bg-paper p-3 shadow-xl">
           <div role="radiogroup" aria-label="Paper style" className="grid grid-cols-4 gap-2">
             {PAPERS.map((p) => (
               <button

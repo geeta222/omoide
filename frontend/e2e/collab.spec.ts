@@ -1,5 +1,14 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test'
 
+/** Pull the tools cord, unless the tools are already down (they roll up after each pick). */
+async function pullTools(page: Page) {
+  await page.waitForTimeout(250) // let a roll-up from the last pick finish
+  const cord = page.getByRole('button', { name: 'Tools' })
+  if ((await cord.getAttribute('aria-expanded')) !== 'true') await cord.click()
+  await expect(cord).toHaveAttribute('aria-expanded', 'true')
+}
+
+
 /**
  * Milestone 3 + 4, in real browsers:
  * - two people edit the same page live, with "X is here";
@@ -47,6 +56,7 @@ async function write(page: Page, text: string, i = 0) {
 }
 
 async function invite(owner: Page, opts: { access: 'Read only' | 'Read + write'; onlyPage?: boolean }) {
+  await pullTools(owner)
   await owner.getByRole('button', { name: 'Share', exact: true }).click()
   if (opts.onlyPage) await owner.getByRole('radio', { name: /Only page/ }).click()
   await owner.getByRole('radio', { name: opts.access }).click()
@@ -120,6 +130,7 @@ test('two people write on the same page live, and read only is read only', async
   })
 
   // --- removing Rahul locks him out instantly ---
+  await pullTools(aiko.page)
   await aiko.page.getByRole('button', { name: 'Share', exact: true }).click()
   const rahulRow = aiko.page.locator('li', { hasText: rahul.email })
   await rahulRow.getByRole('button', { name: 'Remove' }).click()
@@ -200,9 +211,10 @@ test('the laser pen draws a fading line that friends see live, in the colour pic
   await expect(aiko.page.getByText('Mei is here')).toBeVisible()
 
   // Pick green, which also takes the pen out.
+  await pullTools(aiko.page)
   await aiko.page.getByRole('button', { name: 'Laser colour' }).click()
-  await aiko.page.getByRole('radio', { name: 'Green' }).click()
-  await expect(aiko.page.getByRole('button', { name: 'Laser pen', pressed: true })).toBeVisible()
+  await aiko.page.getByLabel('Pick any laser colour').fill('#30d158')
+  await expect(aiko.page.getByRole('button', { name: 'Laser pen', pressed: true, includeHidden: true })).toHaveCount(1) // the tools rolled up after the pick
 
   const layer = aiko.page.getByTestId('laser-layer').first()
   const box = (await layer.boundingBox())!
@@ -237,7 +249,7 @@ test('the laser pen draws a fading line that friends see live, in the colour pic
 
   // Esc puts the pen away, and clicking the page writes again.
   await aiko.page.keyboard.press('Escape')
-  await expect(aiko.page.getByRole('button', { name: 'Laser pen', pressed: false })).toBeVisible()
+  await expect(aiko.page.getByRole('button', { name: 'Laser pen', pressed: false, includeHidden: true })).toHaveCount(1)
   await write(aiko.page, ' Still writing.')
   await expect(pageText(mei.page)).toContainText('Still writing.')
   expect(await aiko.page.evaluate(() => JSON.parse(localStorage.getItem('omoide-prefs')!).state.laserColor)).toBe('#30d158')
