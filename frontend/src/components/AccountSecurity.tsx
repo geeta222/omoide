@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { api } from '../lib/api'
+import { useMe } from '../lib/hooks'
 import { makeNewRecovery, useKeys } from '../lib/keys'
 import { addPasskey, passkeysSupported, type PasskeyInfo } from '../lib/passkeys'
 import { SendKeyToDevice } from './LinkDevice'
@@ -37,12 +38,13 @@ export function AccountSecurityDialog({ panel, onClose }: { panel: Panel; onClos
 
 function NewRecoveryKey({ onDone }: { onDone: () => void }) {
   const privateKey = useKeys((s) => s.privateKey)
+  const me = useMe()
   const [password, setPassword] = useState('')
   const [made, setMade] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   if (!privateKey) return <p className="text-sm">Open your diaries on this device first.</p>
-  if (made) return <RecoveryKeyCard recoveryKey={made} onDone={onDone} doneLabel="Done" />
+  if (made) return <RecoveryKeyCard recoveryKey={made} email={me.data?.email ?? ''} onDone={onDone} doneLabel="Done" />
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()

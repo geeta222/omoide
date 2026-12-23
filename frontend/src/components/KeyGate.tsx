@@ -27,7 +27,7 @@ export function KeyGate({ children }: { children: ReactNode }) {
   if (shown) {
     return (
       <Card>
-        <RecoveryKeyCard recoveryKey={shown} onDone={() => setShown(null)} />
+        <RecoveryKeyCard recoveryKey={shown} email={me.data?.email ?? ''} onDone={() => setShown(null)} />
       </Card>
     )
   }

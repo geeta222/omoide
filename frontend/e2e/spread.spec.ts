@@ -8,6 +8,14 @@ async function pullTools(page: Page) {
   await expect(cord).toHaveAttribute("aria-expanded", "true");
 }
 
+/** Wait until the tools have rolled back up after a pick (as a person would, before typing on). */
+async function toolsAway(page: Page) {
+  await expect(page.getByRole("button", { name: "Tools" })).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+}
+
 /**
  * The open book as one surface, in a real browser:
  * - letter styling: bold, italic, underline, size steps and colour;
@@ -88,11 +96,15 @@ test("the open book works as one surface", async ({ page }) => {
   await expect(
     text.locator('span[style*="color"]').filter({ hasText: "Today" }),
   ).toHaveCount(0); // only the picked words
+  // The colour chooser had the focus: click back into the writing, then go to its end.
+  await toolsAway(page);
+  await text.locator("p").first().click();
   await page.keyboard.press("End");
   await pullTools(page);
   await page.getByRole("button", { name: /^Italic/ }).click();
   await pullTools(page);
   await page.getByRole("button", { name: /^Underline/ }).click();
+  await toolsAway(page);
   await page.keyboard.type(" It rained.");
   await expect(text.locator("em u, u em").first()).toContainText("It rained");
 

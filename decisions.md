@@ -455,3 +455,10 @@ Opening: the cover swings open, then the pages **grow out of the cover's spot** 
 **What:** Previous and Next left the tools blind. They now sit just outside the open book, half way down: Previous by the left edge, Next by the right. They fade out when there is no page that way.
 **Why:** Turning pages is the most common action, so it should not need the cord. Outside the book, the arrows never cover the writing.
 **How:** The stage keeps side room for them (2.75rem each side on phones, 3.5rem from `sm` up), so phone pages are slightly narrower.
+
+### "Mail me my key" instead of Download
+
+**What:** The recovery-key card has **Copy** and **Mail me my key**. "Mail me my key" opens the person's own mail, addressed to the email they sign in with, with the key already written: Gmail's compose page for a Gmail address, otherwise their mail app (`mailto:`). They press Send. The card shows the same button at sign-up, on the first-time key screen, and in Settings → New recovery key. That last one is how someone who lost their key, but is still signed in on a device, gets a new one into their inbox.
+**Why:** People keep their inbox; downloaded files get lost. The site sends nothing itself, so the server still never sees the key, and no email service or domain is needed.
+**Trade-off:** Anyone who gets into that email account can reset the password and read the diaries. Someone who is signed out everywhere and has lost both the password and the key still can't get back in. Only a server-kept copy could fix that, and it would end "only you can read it".
+**Forgot key?** Under the recovery key box on "Forgot your password?" there is a **Forgot key?** link. It opens a help screen with the three honest ways back: search your inbox (a "Search my Gmail" button opens Gmail already searching for "My Omoide recovery key"); make a new key on a device that is still signed in; or, if neither works, sign up again with a different email and have friends share their pages again.

@@ -1,11 +1,31 @@
 import { useState } from 'react'
 
 /**
+ * A link that opens the person's own mail, with their recovery key written and addressed to
+ * themselves: Gmail in the browser for a Gmail address, otherwise their mail app. They press
+ * Send. Our server never sees the key.
+ */
+export function mailKeyLink(email: string, recoveryKey: string) {
+  const subject = 'My Omoide recovery key'
+  const body =
+    `My Omoide recovery key:\n\n${recoveryKey}\n\n` +
+    'If I forget my password, this key sets a new one and opens my diaries again.\n' +
+    'Nobody at Omoide can see my diaries or recover them without it, so I keep this email safe.\n'
+  const q = (s: string) => encodeURIComponent(s)
+  if (/@(gmail|googlemail)\.com$/i.test(email.trim())) {
+    return `https://mail.google.com/mail/?view=cm&fs=1&to=${q(email.trim())}&su=${q(subject)}&body=${q(body)}`
+  }
+  return `mailto:${q(email.trim())}?subject=${q(subject)}&body=${q(body)}`
+}
+
+/**
  * Shows a recovery key once. It is the only way back into your diaries if you forget your
  * password and lose every device, so we make sure it's been saved before moving on.
  */
-export function RecoveryKeyCard({ recoveryKey, onDone, doneLabel = 'Continue' }: {
+export function RecoveryKeyCard({ recoveryKey, email, onDone, doneLabel = 'Continue' }: {
   recoveryKey: string
+  /** Where "Mail me my key" sends it: the address they sign in with. */
+  email: string
   onDone: () => void
   doneLabel?: string
 }) {
@@ -21,17 +41,8 @@ export function RecoveryKeyCard({ recoveryKey, onDone, doneLabel = 'Continue' }:
     }
   }
 
-  const download = () => {
-    const text =
-      `Omoide recovery key\n\n${recoveryKey}\n\n` +
-      'Keep this somewhere safe (a password manager, or on paper).\n' +
-      'If you forget your password, this key resets it and opens your diaries again.\n' +
-      'Nobody at Omoide can see your diaries or recover them without it.\n'
-    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }))
-    const a = Object.assign(document.createElement('a'), { href: url, download: 'omoide-recovery-key.txt' })
-    a.click()
-    URL.revokeObjectURL(url)
-  }
+  const [mailed, setMailed] = useState(false)
+  const gmail = /@(gmail|googlemail)\.com$/i.test(email.trim())
 
   return (
     <div className="space-y-4">
@@ -52,10 +63,21 @@ export function RecoveryKeyCard({ recoveryKey, onDone, doneLabel = 'Continue' }:
         <button type="button" className="btn btn-ghost flex-1" onClick={copy}>
           {copied ? 'Copied' : 'Copy'}
         </button>
-        <button type="button" className="btn btn-ghost flex-1" onClick={download}>
-          Download
-        </button>
+        <a
+          className="btn btn-ghost flex-1 text-center"
+          href={mailKeyLink(email, recoveryKey)}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={() => setMailed(true)}
+        >
+          Mail me my key
+        </a>
       </div>
+      <p className="text-xs text-muted" aria-live="polite">
+        {mailed
+          ? `Press Send in ${gmail ? 'Gmail' : 'your mail app'} to keep the key in your inbox (${email}).`
+          : `Opens ${gmail ? 'Gmail' : 'your mail app'} with the key written to ${email}. You press Send.`}
+      </p>
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" className="mt-1" checked={saved} onChange={(e) => setSaved(e.target.checked)} />
         <span>I saved my recovery key somewhere safe.</span>
