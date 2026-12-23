@@ -462,3 +462,8 @@ Opening: the cover swings open, then the pages **grow out of the cover's spot** 
 **Why:** People keep their inbox; downloaded files get lost. The site sends nothing itself, so the server still never sees the key, and no email service or domain is needed.
 **Trade-off:** Anyone who gets into that email account can reset the password and read the diaries. Someone who is signed out everywhere and has lost both the password and the key still can't get back in. Only a server-kept copy could fix that, and it would end "only you can read it".
 **Forgot key?** Under the recovery key box on "Forgot your password?" there is a **Forgot key?** link. It opens a help screen with the three honest ways back: search your inbox (a "Search my Gmail" button opens Gmail already searching for "My Omoide recovery key"); make a new key on a device that is still signed in; or, if neither works, sign up again with a different email and have friends share their pages again.
+
+### Fix: petals and leaves inside a diary
+
+**What:** Inside a diary (cover or open book), the theme's falling petals or leaves now fall over the background picture and behind the book. Calm mode still turns them off.
+**Why it broke:** The petals were drawn on one canvas behind the whole app. Inside a diary the background picture sits in the app's own layer, above that canvas, so it covered them. Now the diary draws its own petal canvas between its background and the book (`ThemeParticles`), and the app-wide one turns off on diary pages, so there is never more than one.

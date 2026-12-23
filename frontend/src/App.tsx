@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react'
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useMatch } from 'react-router-dom'
 import { AppShell } from './components/AppShell'
-import { FallingParticles } from './components/FallingParticles'
+import { ThemeParticles } from './components/FallingParticles'
 import { KeyGate } from './components/KeyGate'
 import { hasUnsaved } from './lib/pageDocs'
 import { AuthRoute } from './routes/AuthRoute'
@@ -23,6 +23,8 @@ export function App() {
   const night = usePrefs((s) => s.nightMode)
   const calm = useCalm()
   const theme = getTheme(themeId)
+  // Inside a diary the petals are drawn by the diary itself, between its background and the book.
+  const inBook = useMatch('/books/:bookId')
 
   useEffect(() => applyTheme(theme, night), [theme, night])
   useEffect(() => {
@@ -42,7 +44,7 @@ export function App() {
 
   return (
     <>
-      {!calm && <FallingParticles theme={theme} night={night} />}
+      {!inBook && <ThemeParticles />}
       {!token ? (
         <AuthRoute />
       ) : (

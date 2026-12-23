@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react'
-import type { ThemeConfig } from '../themes'
+import { usePrefs } from '../store/prefs'
+import { getTheme, type ThemeConfig } from '../themes'
+import { useCalm } from '../useCalm'
 
 /**
  * Falling petals / leaves, all drawn on ONE canvas (not hundreds of DOM nodes),
@@ -31,7 +33,7 @@ interface Particle {
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a)
 
-export function FallingParticles({ theme, night }: { theme: ThemeConfig; night: boolean }) {
+export function FallingParticles({ theme, night, className = 'fixed inset-0 z-0' }: { theme: ThemeConfig; night: boolean; className?: string }) {
   const ref = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
@@ -136,5 +138,17 @@ export function FallingParticles({ theme, night }: { theme: ThemeConfig; night: 
     }
   }, [theme, night])
 
-  return <canvas ref={ref} aria-hidden className="pointer-events-none fixed inset-0 z-0" />
+  return <canvas ref={ref} aria-hidden className={`pointer-events-none ${className}`} />
+}
+
+/**
+ * The petals or leaves of the current theme, unless calm mode is on. `className` places the
+ * canvas: inside a diary it sits between the background picture and the book.
+ */
+export function ThemeParticles({ className }: { className?: string }) {
+  const themeId = usePrefs((s) => s.themeId)
+  const night = usePrefs((s) => s.nightMode)
+  const calm = useCalm()
+  if (calm) return null
+  return <FallingParticles theme={getTheme(themeId)} night={night} className={className} />
 }

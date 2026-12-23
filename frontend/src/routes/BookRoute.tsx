@@ -62,6 +62,7 @@ import { useLocks } from "../store/locks";
 import { usePrefs } from "../store/prefs";
 import { getTheme, THEME_LIST } from "../themes";
 import { useCalm } from "../useCalm";
+import { ThemeParticles } from "../components/FallingParticles";
 
 /**
  * closed  -> the cover, in the middle of the screen
@@ -603,6 +604,8 @@ export function BookRoute() {
             <Backdrop image={backdrop.image} pixel={backdrop.pixel} />
           </div>
         )}
+        {/* Petals fall over the background picture, behind the cover. */}
+        <ThemeParticles className="fixed inset-0 -z-[5]" />
         <button
           ref={coverRef}
           onClick={() => unlocked && open()}
@@ -681,6 +684,8 @@ export function BookRoute() {
       className={`fixed inset-0 z-20 flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] ${backdrop.image ? "has-backdrop" : ""}`}
     >
       <Backdrop image={backdrop.image} pixel={backdrop.pixel} />
+      {/* Petals fall over the background picture, behind the book. */}
+      <ThemeParticles className="fixed inset-0 z-0" />
       {/* On screen: just the book, Close book (top left) and the dustbin (bottom right). Every
           other tool hangs in a blind at the top right, pulled down by its cord. The tools float
           over the book, so its size never changes (a resized book rebuilds its pages). */}
