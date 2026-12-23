@@ -33,12 +33,23 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff,woff2}'],
+        globIgnores: ['**/worker-*.js'],
+        // Take charge of the page that installed it, so what's used on the very first visit
+        // (like the AI runtime) is cached for offline use too.
+        clientsClaim: true,
         navigateFallback: '/index.html',
         // The API (and its WebSocket) is never cached by the service worker.
         navigateFallbackDenylist: [/^\/api\//],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         // Cover and background pictures download only when used, then work offline too.
         runtimeCaching: [
+          {
+            // The AI (worker, its runtime, ~15 MB): only for people who switch mood & search on,
+            // so it isn't precached. Kept once used, so it works offline after that.
+            urlPattern: ({ url }) => url.pathname.startsWith('/assets/') && /(\.wasm|\.mjs|worker-[\w-]+\.js)$/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: { cacheName: 'omoide-ai', expiration: { maxEntries: 10 } },
+          },
           {
             urlPattern: ({ url }) => url.pathname.startsWith('/art/') && /\.(jpe?g|webp)$/.test(url.pathname),
             handler: 'CacheFirst',
@@ -48,6 +59,8 @@ export default defineConfig({
       },
     }),
   ],
+  // The AI worker imports the model runtime with import(): it needs to be an ES module.
+  worker: { format: 'es' },
   server: {
     port: 5173,
     // In dev, the API runs on :8000. Proxying keeps everything same-origin (WebSocket too).

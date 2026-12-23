@@ -11,18 +11,12 @@ import { useEffect } from 'react'
 import type { Awareness } from 'y-protocols/awareness'
 import type * as Y from 'yjs'
 import { AuthorMark, Authorship, authorsIn } from '../lib/authorship'
+import { recentMood } from '../lib/ai/moodIndex'
+import { promptFor } from '../lib/ai/prompts'
 import { usePageDoc } from '../lib/hooks'
 import { getLocalUser, retryLoad } from '../lib/pageDocs'
 import { fillAtEnd, isOverflowing, SKIP_FIT, takeTrailingWord } from '../lib/pageFit'
 import { useBookUi } from '../store/bookUi'
-
-const PROMPTS = [
-  'Dear diary…',
-  'What made you smile today?',
-  'Something on your mind…',
-  'Today I noticed…',
-  'A little memory to keep…',
-]
 
 /** TipTap editor bound to the page's Yjs doc. Autosave happens in pageDocs.ts. */
 export function PageEditor({ pageId, index }: { pageId: string; index: number }) {
@@ -49,7 +43,7 @@ export function PageEditor({ pageId, index }: { pageId: string; index: number })
       doc={entry.doc}
       awareness={entry.awareness}
       readOnly={entry.role === 'read' || !!entry.closed}
-      placeholder={PROMPTS[index % PROMPTS.length]}
+      placeholder={promptFor(index, recentMood()?.valence ?? null)}
     />
   )
 }

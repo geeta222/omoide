@@ -1,5 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { useAi } from '../lib/ai/client'
+import { TOTAL_MB } from '../lib/ai/models'
+import { forgetIndex } from '../lib/ai/moodIndex'
 import { useMe, useUpdateSettings } from '../lib/hooks'
 import { forgetKeys, useKeys } from '../lib/keys'
 import { forgetOwnBackdrop } from '../lib/ownBackdrop'
@@ -25,6 +28,36 @@ function Toggle({ label, hint, on, onChange }: { label: string; hint: string; on
         className="relative h-6 w-11 shrink-0 rounded-full bg-border transition-colors peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-accent after:absolute after:top-0.5 after:left-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:after:translate-x-5"
       />
     </label>
+  )
+}
+
+/** Mood & smart search: off until you ask, because it downloads the models (once). */
+function AiToggle() {
+  const on = usePrefs((s) => s.aiOn)
+  const setOn = usePrefs((s) => s.setAiOn)
+  const care = usePrefs((s) => s.careOn)
+  const setCare = usePrefs((s) => s.setCareOn)
+  const { status, progress, error } = useAi()
+  const hint =
+    status === 'loading'
+      ? `Downloading… ${Math.round(progress * 100)}%`
+      : status === 'error'
+        ? error!
+        : on
+          ? 'Runs on this device. Your writing never leaves it.'
+          : `Moods and search by meaning. Downloads about ${TOTAL_MB} MB once; runs on this device only.`
+  return (
+    <>
+      <Toggle label="Mood & smart search" hint={hint} on={on} onChange={setOn} />
+      {on && (
+        <Toggle
+          label="Gentle check-ins"
+          hint="A kind note with support links if your pages feel heavy for a while"
+          on={care}
+          onChange={setCare}
+        />
+      )}
+    </>
   )
 }
 
@@ -63,6 +96,8 @@ export function SettingsMenu() {
     await forgetKeys()
     await forgetOwnBackdrop()
     await forgetStickers()
+    await forgetIndex()
+    usePrefs.getState().setAiOn(false)
     useLocks.setState({ tokens: {} })
     sessionStorage.removeItem('omoide-key-skip')
     logout()
@@ -99,6 +134,7 @@ export function SettingsMenu() {
             on={calm}
             onChange={(v) => update.mutate({ calm_mode: v })}
           />
+          <AiToggle />
           <div className="rounded-xl px-2 py-2">
             <label htmlFor="reminder" className="block font-semibold">
               Daily quote

@@ -1,5 +1,7 @@
 import { useEffect, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { startAi, stopAi } from '../lib/ai/client'
+import { forgetIndex, loadIndex, startIndexing } from '../lib/ai/moodIndex'
 import { useMe } from '../lib/hooks'
 import { setLocalUser } from '../lib/pageDocs'
 import { usePrefs } from '../store/prefs'
@@ -25,6 +27,22 @@ export function AppShell({ children }: { children: ReactNode }) {
       backdropSoften: settings.backdrop_soften ?? 25,
     })
   }, [settings])
+
+  // Mood & smart search: start the models and read pages as you write, once switched on.
+  // Switching it off stops the models and forgets everything it read on this device.
+  const aiOn = usePrefs((s) => s.aiOn)
+  const signedIn = !!me.data
+  useEffect(() => {
+    if (!signedIn) return
+    if (aiOn) {
+      void loadIndex()
+      void startAi()
+      startIndexing()
+    } else {
+      stopAi()
+      void forgetIndex()
+    }
+  }, [aiOn, signedIn])
 
   return (
     <div className="relative z-10 min-h-dvh">

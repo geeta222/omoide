@@ -41,7 +41,8 @@ export default defineConfig({
     {
       command: `npx vite --port ${WEB_PORT} --strictPort`,
       url: `http://localhost:${WEB_PORT}`,
-      env: { VITE_PROXY_TARGET: `http://127.0.0.1:${API_PORT}` },
+      // VITE_AI_FAKE: mood & search use a stand-in instead of downloading the models (see fakeAi.ts).
+      env: { VITE_PROXY_TARGET: `http://127.0.0.1:${API_PORT}`, VITE_AI_FAKE: '1' },
       reuseExistingServer: false,
       timeout: 60_000,
     },

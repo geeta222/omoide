@@ -1,5 +1,7 @@
 import { forwardRef, useEffect, useState, type CSSProperties } from 'react'
 import { FONT_FALLBACK, getFont, inkHex, loadFont } from '../lib/fonts'
+import { useMoodIndex } from '../lib/ai/moodIndex'
+import { moodOf } from '../lib/ai/moods'
 import { usePage, usePageDoc } from '../lib/hooks'
 import { colorFor } from '../lib/pageDocs'
 import { useBookUi } from '../store/bookUi'
@@ -54,7 +56,10 @@ export const DiaryPage = forwardRef<HTMLDivElement, Props>(function DiaryPage({ 
           </div>
           <footer className="flex items-center justify-between px-[1.4rem] py-2 font-ui text-[0.7rem] text-muted select-none">
             <PageStatus pageId={pageId} />
-            <span className="font-hand text-base">{index + 1}</span>
+            <span className="flex items-center gap-1.5">
+              <PageMoodBadge pageId={pageId} />
+              <span className="font-hand text-base">{index + 1}</span>
+            </span>
           </footer>
           <PageArt pageId={pageId} />
           <LaserLayer pageId={pageId} />
@@ -63,6 +68,19 @@ export const DiaryPage = forwardRef<HTMLDivElement, Props>(function DiaryPage({ 
     </div>
   )
 })
+
+/** How this page feels (read on this device), when mood & search is on. */
+function PageMoodBadge({ pageId }: { pageId: string }) {
+  const on = usePrefs((s) => s.aiOn)
+  const rec = useMoodIndex((s) => s.pages[pageId])
+  const mood = on && rec ? moodOf(rec.mood) : null
+  if (!mood) return null
+  return (
+    <span className="text-sm" role="img" aria-label={`Feels ${mood.label.toLowerCase()}`} title={`Feels ${mood.label.toLowerCase()} (a guess, made on this device)`} data-testid="page-mood">
+      {mood.emoji}
+    </span>
+  )
+}
 
 /** Stickers and drawing, over the writing, once the page's document is open. */
 function PageArt({ pageId }: { pageId: string }) {

@@ -171,6 +171,22 @@ def test_random_quote(client, auth):
     assert client.get("/api/quotes/random?mood=happy", headers=auth).json()["mood"] == "happy"
 
 
+def test_seed_quotes_adds_only_missing(client):
+    from sqlalchemy import func, select
+
+    from app.db import SessionLocal
+    from app.models import Quote
+    from app.seed import QUOTES, seed_quotes
+
+    with SessionLocal() as db:
+        db.delete(db.scalars(select(Quote).where(Quote.text == QUOTES[-1][0])).one())
+        db.commit()
+        seed_quotes(db)
+        seed_quotes(db)  # running it again changes nothing
+        assert db.scalar(select(func.count()).select_from(Quote)) == len(QUOTES)
+        assert all(m in {"happy", "calm", "sad", "stressed"} for _, _, m in QUOTES)
+
+
 def test_timestamps_are_utc_aware(client, auth):
     page_id = client.get(f"/api/books/{first_book(client, auth)}/pages", headers=auth).json()[0]["id"]
     saved = client.put(f"/api/pages/{page_id}/snapshot", content=b"\x01", headers=auth).json()

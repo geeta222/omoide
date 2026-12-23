@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { recentMood } from '../lib/ai/moodIndex'
+import { moodOf } from '../lib/ai/moods'
 import type { Quote } from '../lib/api'
 import { fetchRandomQuote, useMe } from '../lib/hooks'
 import { useBookUi } from '../store/bookUi'
@@ -48,7 +50,9 @@ function QuoteCard({ onClose }: { onClose: () => void }) {
 
   const next = () => {
     setError(false)
-    fetchRandomQuote()
+    // With mood & search on, a quote that fits how your last few days felt.
+    const recent = recentMood()
+    fetchRandomQuote(recent ? moodOf(recent.mood)?.quote : undefined)
       .then(setQuote)
       .catch(() => setError(true))
   }

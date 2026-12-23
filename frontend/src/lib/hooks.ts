@@ -17,6 +17,7 @@ import {
   type Share,
   type ThemeId,
 } from './api'
+import { forgetBook, forgetPage } from './ai/moodIndex'
 import { localToday, styleOf } from './dates'
 import { newBookKey, newPageKeys } from './keys'
 import { dropPageDoc, getPageDoc, presenceOn, subscribe, subscribeAll } from './pageDocs'
@@ -90,7 +91,10 @@ export function useDeleteBook() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => api<void>(`/books/${id}`, { method: 'DELETE', bookId: id }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.books }),
+    onSuccess: (_, id) => {
+      forgetBook(id)
+      return qc.invalidateQueries({ queryKey: keys.books })
+    },
   })
 }
 
@@ -217,6 +221,7 @@ export function useThrowAwayPage(bookId: string) {
     },
     onSuccess: (pages, pageId) => {
       dropPageDoc(pageId, true)
+      forgetPage(pageId)
       qc.setQueryData(keys.pages(bookId), pages)
       void qc.invalidateQueries({ queryKey: keys.books, exact: true })
     },

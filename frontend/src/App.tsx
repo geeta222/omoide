@@ -14,6 +14,7 @@ import { useCalm } from './useCalm'
 // The editor, Yjs and page-flip only download when a book is opened.
 const BookRoute = lazy(() => import('./routes/BookRoute').then((m) => ({ default: m.BookRoute })))
 const InviteRoute = lazy(() => import('./routes/InviteRoute').then((m) => ({ default: m.InviteRoute })))
+const MoodsRoute = lazy(() => import('./routes/MoodsRoute').then((m) => ({ default: m.MoodsRoute })))
 const LinkRoute = lazy(() => import('./routes/LinkRoute').then((m) => ({ default: m.LinkRoute })))
 
 export function App() {
@@ -53,6 +54,7 @@ export function App() {
                 <Route path="/books/:bookId" element={<BookRoute />} />
                 <Route path="/invite/:token" element={<InviteRoute />} />
                 <Route path="/link" element={<LinkRoute />} />
+                <Route path="/moods" element={<MoodsRoute />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </Suspense>

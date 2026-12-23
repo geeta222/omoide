@@ -245,6 +245,35 @@ async function start(e: Internal) {
   notify(e)
 }
 
+/** Pages open in memory right now. */
+export function openPageIds(): string[] {
+  return [...entries.keys()]
+}
+
+/** A page's row and its book, from the query cache (null if not loaded). */
+export function contextOf(pageId: string): Promise<PageContext | null> {
+  return resolver(pageId).catch(() => null)
+}
+
+/**
+ * Open a page just to read it (the mood index reads pages you haven't opened on this device).
+ * Connects even though the page isn't on screen; resolves once it's ready, or null.
+ */
+export async function openToRead(pageId: string, timeoutMs = 20000): Promise<Y.Doc | null> {
+  getPageDoc(pageId)
+  const e = entries.get(pageId)!
+  if (!e.closed) e.relay.connect()
+  const deadline = Date.now() + timeoutMs
+  while (e.status === 'loading' && Date.now() < deadline) await new Promise((r) => setTimeout(r, 150))
+  return e.status === 'ready' ? e.doc : null
+}
+
+/** Let go of a page opened only to read it (unless it's on screen now). */
+export function closeReader(pageId: string) {
+  const e = entries.get(pageId)
+  if (e && !near.has(pageId) && !e.relay.unsent) dropPageDoc(pageId)
+}
+
 /** Get (or create and start loading) the Y.Doc for a page. */
 export function getPageDoc(pageId: string): PageDocEntry {
   let e = entries.get(pageId)

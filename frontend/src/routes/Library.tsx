@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { BookCover } from '../components/BookCover'
+import { CareNote } from '../components/CareNote'
+import { DiarySearch } from '../components/DiarySearch'
 import { ApiError, LOCKED, type Book, type CoverId, type ThemeId } from '../lib/api'
 import { COVERS } from '../lib/decor'
 import { useBooks, useCreateBook, useDeleteBook, useMe } from '../lib/hooks'
@@ -20,6 +22,7 @@ export function Library() {
   const me = useMe()
   const books = useBooks()
   const night = usePrefs((s) => s.nightMode)
+  const aiOn = usePrefs((s) => s.aiOn)
   const [creating, setCreating] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
   const del = useDeleteBook()
@@ -40,8 +43,11 @@ export function Library() {
       </h1>
       <p className="mt-1 mb-8 text-muted">Pick a diary to write in, or start a new one.</p>
 
+      <CareNote />
+      {aiOn && <DiarySearch />}
+
       {books.isLoading && <p className="text-muted">Dusting off your shelf…</p>}
-      {books.isError && <p>Couldn’t load your diaries. {books.error.message}</p>}
+      {books.isError && !books.data && <p>Couldn’t load your diaries. {books.error.message}</p>}
 
       <ul className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
         {own.map((b) => (

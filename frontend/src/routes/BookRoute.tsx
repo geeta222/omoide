@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Backdrop, useBackdropImage } from '../components/Backdrop'
 import { BookCover } from '../components/BookCover'
 import { CutoutEditor } from '../components/CutoutEditor'
@@ -102,8 +102,22 @@ export function BookRoute() {
   const calm = useCalm()
   const { activePageId, setActivePage, carry, setCarry, pending, setPending, patchPending } = useBookUi()
 
-  const [phase, setPhase] = useState<Phase>('closed')
+  // ?page=<id> (from search or the mood calendar): open the book at that page, cover already
+  // open. (A locked diary still closes until it's unlocked: see below.)
+  const [params] = useSearchParams()
+  const wantedPage = params.get('page')
+  const [phase, setPhase] = useState<Phase>(() => (wantedPage ? 'open' : 'closed'))
   const [current, setCurrent] = useState(0)
+  // Set while rendering (not in an effect), so the flip book's first page is already right.
+  const [jumpedTo, setJumpedTo] = useState<string | null>(null)
+  if (wantedPage && jumpedTo !== wantedPage && pages.data) {
+    const i = pages.data.findIndex((p) => p.id === wantedPage)
+    setJumpedTo(wantedPage)
+    if (i >= 0) setCurrent(i)
+  }
+  useEffect(() => {
+    if (jumpedTo && pages.data?.some((p) => p.id === jumpedTo)) useBookUi.getState().setActivePage(jumpedTo)
+  }, [jumpedTo, pages.data])
   const flipRef = useRef<FlipBookHandle>(null)
   const evening = useRef(false)
   const [stageRef, stage] = useBoxSize(phase === 'open' || phase === 'closing')
@@ -360,8 +374,10 @@ export function BookRoute() {
     )
   }
 
-  if (book.isError || pages.isError) {
-    const gone = [book.error, pages.error].some((e) => e instanceof ApiError && e.status === 404)
+  // A failed refresh doesn't hide a diary we already have (opened offline, say), unless
+  // the server says it's gone.
+  const gone = [book.error, pages.error].some((e) => e instanceof ApiError && e.status === 404)
+  if (gone || (book.isError && !book.data) || (pages.isError && !pages.data)) {
     return (
       <div className="mx-auto max-w-md p-8 text-center">
         <p className="mb-4">
