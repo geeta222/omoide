@@ -171,6 +171,7 @@ function NewBookForm({ onDone }: { onDone: () => void }) {
         className="field py-2"
         placeholder="College Life"
         maxLength={120}
+        autoComplete="off" // the browser shouldn't remember diary names
         value={title}
         onChange={(e) => setTitle(e.target.value)}
       />

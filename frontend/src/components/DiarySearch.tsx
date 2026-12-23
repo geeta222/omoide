@@ -51,6 +51,7 @@ export function DiarySearch() {
           onChange={(e) => setQ(e.target.value)}
           placeholder={`Try “${EXAMPLES[0]}”`}
           aria-label="Search your diary by meaning"
+          autoComplete="off" // or the browser keeps a list of what you searched your diary for
         />
         <button className="btn btn-primary" disabled={busy || ai.status === 'loading' || !q.trim()}>
           {busy ? 'Searching…' : 'Search'}

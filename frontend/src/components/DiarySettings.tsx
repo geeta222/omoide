@@ -68,6 +68,7 @@ function NameForm({ book, onDone }: { book: Book; onDone: () => void }) {
           id="diary-name"
           className="field py-2"
           maxLength={120}
+          autoComplete="off" // the browser shouldn't remember diary names
           value={title}
           onChange={(e) => setTitle(e.target.value)}
         />
