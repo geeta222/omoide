@@ -12,7 +12,8 @@
   --color-accent: var(--c-accent);
   --color-accent-ink: var(--c-accent-text);
   --color-border: var(--c-border);
-  --font-ui: ui-rounded, 'SF Pro Rounded', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-ui: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-heading: 'Newsreader Variable', 'Newsreader', Georgia, 'Times New Roman', serif;
   --font-hand: 'Caveat', 'Segoe Print', 'Bradley Hand', cursive;
 }
 
@@ -29,6 +30,27 @@
   --c-accent-text: #fff;
   --c-border: #f0cdd9;
   --line-h: 2rem;
+  /* Ink colours for letters (lib/textStyle.ts), a lighter shade in night mode. */
+  --ink-blue: #2552a8;
+  --ink-red: #c8322d;
+  --ink-pink: #c93f74;
+  --ink-purple: #6d3fb5;
+  --ink-green: #2e7d4f;
+  --ink-teal: #0f7c80;
+  --ink-orange: #c2570c;
+  --ink-brown: #6b4226;
+  --ink-gray: #6b6670;
+}
+[data-mode='night'] {
+  --ink-blue: #8fb0ff;
+  --ink-red: #ff8a80;
+  --ink-pink: #ff9fc4;
+  --ink-purple: #c4a4ff;
+  --ink-green: #7fd6a0;
+  --ink-teal: #6fd8db;
+  --ink-orange: #ffb070;
+  --ink-brown: #dcae88;
+  --ink-gray: #b8b2bd;
 }
 
 html,
@@ -50,6 +72,11 @@ body {
     background-color 0.4s ease,
     color 0.4s ease;
   -webkit-font-smoothing: antialiased;
+}
+
+.font-heading {
+  font-weight: 500;
+  letter-spacing: -0.012em;
 }
 
 :focus-visible {
@@ -111,6 +138,38 @@ body {
   background: var(--c-surface);
   cursor: pointer;
 }
+.text-tool {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2rem;
+  height: 2rem;
+  padding: 0 0.4rem;
+  border-radius: 0.6rem;
+  color: var(--c-text);
+  font-size: 0.95rem;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.text-tool:not(:disabled):hover {
+  background: var(--c-bg2);
+}
+.text-tool.is-on {
+  background: color-mix(in srgb, var(--c-accent) 18%, transparent);
+  color: var(--c-accent);
+}
+.text-tool:disabled {
+  opacity: 0.4;
+}
+.icon-btn.nav-arrow {
+  width: 2.25rem;
+  height: 2.25rem;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+.icon-btn.nav-arrow:not(:disabled):hover {
+  background: var(--c-bg2);
+}
+.icon-btn.nav-arrow:not(:disabled):active {
+  transform: scale(0.94);
+}
 .icon-btn:disabled {
   opacity: 0.35;
   cursor: default;
@@ -162,7 +221,7 @@ body {
 .cover-swing {
   transform-origin: left center;
   transform-style: preserve-3d;
-  transition: transform 0.85s cubic-bezier(0.6, 0.05, 0.3, 1);
+  transition: transform 0.8s cubic-bezier(0.45, 0.05, 0.25, 1);
 }
 .cover-swing.is-open {
   transform: rotateY(-108deg);
@@ -257,6 +316,15 @@ body {
   padding-left: 0.8em;
   border-left: 3px solid var(--c-line);
 }
+/* Bigger or smaller letters keep to the ruled lines: the line stays the page's line height
+   and big letters reach up past it, like writing big in a lined notebook. */
+.diary-text span[data-size] {
+  line-height: 0;
+}
+.diary-text u {
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: 0.06em;
+}
 .diary-text strong {
   font-weight: 700;
 }
@@ -312,11 +380,65 @@ body {
 .bars-in {
   animation: bars-in 0.4s ease 0.45s both;
 }
+.bars-out {
+  animation: bars-in 0.25s ease reverse both;
+}
 
 /* ---------- the open book ---------- */
 [data-reading='true'] .app-header {
   visibility: hidden;
 }
+/* A page corner curled up a little, at the bottom outer edges of the open book. */
+.page-corner {
+  position: absolute;
+  bottom: 0;
+  z-index: 45;
+  width: 2.6rem;
+  height: 2.6rem;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  background: transparent;
+  transition: width 0.2s ease, height 0.2s ease;
+}
+.page-corner::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  filter: drop-shadow(-2px -2px 3px rgba(0, 0, 0, 0.18));
+}
+.page-corner.is-next {
+  right: 0;
+}
+.page-corner.is-next::before {
+  /* corner: the next sheet showing through; inner half: the folded-over flap */
+  background: linear-gradient(
+    to top left,
+    color-mix(in srgb, var(--c-paper) 84%, #000 12%) 0 50%,
+    color-mix(in srgb, var(--c-paper) 90%, #000 9%) 50%,
+    var(--c-paper) 100%
+  );
+  border-top-left-radius: 75% 75%;
+}
+.page-corner.is-prev {
+  left: 0;
+}
+.page-corner.is-prev::before {
+  background: linear-gradient(
+    to top right,
+    color-mix(in srgb, var(--c-paper) 84%, #000 12%) 0 50%,
+    color-mix(in srgb, var(--c-paper) 90%, #000 9%) 50%,
+    var(--c-paper) 100%
+  );
+  border-top-right-radius: 75% 75%;
+  filter: drop-shadow(2px -2px 3px rgba(0, 0, 0, 0.18));
+}
+.page-corner:hover,
+.page-corner:focus-visible {
+  width: 3.6rem;
+  height: 3.6rem;
+}
+
 .book-frame {
   position: relative;
   flex: none;
@@ -393,65 +515,13 @@ body {
   animation: bin-bump 0.55s ease;
 }
 
-/* the page copy that crumples and flies into the bin (see components/crumpleFx.ts) */
-.crumple-flyer {
-  position: fixed;
-  width: 0;
-  height: 0;
-  z-index: 60;
-  pointer-events: none;
-}
-.crumple-lifter {
-  position: absolute;
-  inset: 0;
-  filter: drop-shadow(0 14px 14px rgba(0, 0, 0, 0.28));
-}
-.crumple-spinner {
-  position: absolute;
-  inset: 0;
-  will-change: transform;
-}
+/* copies of a page being torn out (see components/tearFx.ts) */
 .paper-ghost {
   overflow: hidden;
-  transform-origin: 50% 50%;
   will-change: transform, clip-path;
 }
-.paper-creases,
-.paper-ballshade {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  pointer-events: none;
-}
-.paper-creases {
-  background:
-    repeating-conic-gradient(from 12deg at 38% 42%, rgba(0, 0, 0, 0.13) 0 6deg, transparent 6deg 19deg),
-    repeating-conic-gradient(from 4deg at 66% 62%, rgba(255, 255, 255, 0.4) 0 4deg, transparent 4deg 15deg),
-    repeating-conic-gradient(from 30deg at 22% 74%, rgba(0, 0, 0, 0.08) 0 5deg, transparent 5deg 23deg),
-    repeating-linear-gradient(57deg, transparent 0 22px, rgba(0, 0, 0, 0.07) 22px 24px, transparent 24px 47px),
-    repeating-linear-gradient(-34deg, transparent 0 31px, rgba(255, 255, 255, 0.3) 31px 33px, transparent 33px 58px);
-}
-/* light from the top left, shadow underneath: makes the crumpled ball look round */
-.paper-ballshade {
-  background:
-    radial-gradient(ellipse at 34% 28%, rgba(255, 255, 255, 0.5), transparent 42%),
-    radial-gradient(ellipse at 50% 50%, transparent 38%, rgba(0, 0, 0, 0.38) 74%);
-}
-.crumple-fx {
-  position: fixed;
-  inset: 0;
-  z-index: 61;
-  pointer-events: none;
-  overflow: hidden;
-}
-.crumple-bit {
-  position: absolute;
+.tear-piece {
   will-change: transform, opacity;
-}
-.crumple-spark {
-  position: absolute;
-  font-size: 12px;
-  line-height: 1;
 }
 
 /* ---------- motion ---------- */
@@ -815,6 +885,15 @@ body {
   z-index: 4;
   pointer-events: none;
 }
+.spread-ink {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 50;
+  overflow: visible;
+  pointer-events: none;
+}
 .ink-layer.is-on {
   pointer-events: auto;
   touch-action: none;
@@ -861,6 +940,9 @@ body {
   touch-action: none;
   transform-origin: center;
   filter: drop-shadow(0 2px 2px rgba(60, 30, 40, 0.22)) drop-shadow(0 6px 10px rgba(60, 30, 40, 0.12));
+}
+.sticker-layer .sticker-overhang {
+  pointer-events: none !important;
 }
 .sticker-layer.is-live .sticker {
   pointer-events: auto;

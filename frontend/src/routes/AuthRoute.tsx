@@ -105,7 +105,7 @@ export function AuthRoute() {
           />
         ) : (
           <>
-            <h1 className="font-hand text-5xl text-accent">omoide</h1>
+            <h1 className="font-heading text-4xl text-accent">omoide</h1>
             <p className="mb-6 text-sm text-muted">思い出 · a diary that feels like a real book</p>
 
             {mode !== 'recover' && (

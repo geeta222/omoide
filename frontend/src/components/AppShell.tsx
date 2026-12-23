@@ -5,11 +5,13 @@ import { forgetIndex, loadIndex, startIndexing } from '../lib/ai/moodIndex'
 import { useMe } from '../lib/hooks'
 import { setLocalUser } from '../lib/pageDocs'
 import { usePrefs } from '../store/prefs'
+import { NavArrows, useTrackHistory } from './NavArrows'
 import { QuoteReminder } from './QuoteCard'
 import { SettingsMenu } from './SettingsMenu'
 
 export function AppShell({ children }: { children: ReactNode }) {
   const me = useMe()
+  useTrackHistory()
   const settings = me.data?.settings
 
   // Your name and colour on your cursor and your writing, as friends see them.
@@ -47,10 +49,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="relative z-10 min-h-dvh">
       <header className="app-header mx-auto flex max-w-[1400px] items-center justify-between px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2">
-        <Link to="/" className="flex items-baseline gap-2" aria-label="Omoide home">
-          <span className="font-hand text-3xl text-accent">omoide</span>
-          <span className="text-xs tracking-[0.3em] text-muted">思い出</span>
-        </Link>
+        <div className="flex items-center gap-3">
+          <NavArrows />
+          <Link to="/" className="flex items-baseline gap-2" aria-label="Omoide home">
+            <span className="font-heading text-2xl text-accent">omoide</span>
+            <span className="text-xs tracking-[0.3em] text-muted">思い出</span>
+          </Link>
+        </div>
         <SettingsMenu />
       </header>
       <main>{children}</main>

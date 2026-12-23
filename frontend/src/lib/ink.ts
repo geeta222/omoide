@@ -76,7 +76,22 @@ export function drawingUndo(doc: Y.Doc): Y.UndoManager {
  * eraser swipe, moving a sticker) starts its own step.
  */
 export function newUndoStep(doc: Y.Doc) {
+  linked = null
   drawingUndo(doc).stopCapturing()
+}
+
+/**
+ * A line drawn across the middle of the book is saved on both pages: two undo steps on two
+ * pages. Right after drawing it, undo takes both halves back together.
+ */
+let linked: Y.Doc[] | null = null
+export function linkUndo(docs: Y.Doc[]) {
+  linked = docs.length > 1 ? docs : null
+}
+export function undoDrawing(doc: Y.Doc) {
+  const group = linked?.includes(doc) ? linked : [doc]
+  linked = null
+  for (const d of group) drawingUndo(d).undo()
 }
 
 // ---------- smoothing before saving ----------

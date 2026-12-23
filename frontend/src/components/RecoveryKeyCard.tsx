@@ -36,7 +36,7 @@ export function RecoveryKeyCard({ recoveryKey, onDone, doneLabel = 'Continue' }:
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="font-hand text-3xl text-accent">Your recovery key</h2>
+        <h2 className="font-heading text-2xl text-accent">Your recovery key</h2>
         <p className="mt-1 text-sm text-muted">
           Your diaries are locked so that only you (and friends you share with) can read them. Not even the server
           can. If you ever forget your password, this key is the only way back in.

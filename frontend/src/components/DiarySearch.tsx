@@ -37,7 +37,7 @@ export function DiarySearch() {
   return (
     <section className="glass mb-10 rounded-3xl p-4 sm:p-5" aria-labelledby="search-heading">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="search-heading" className="font-hand text-2xl">
+        <h2 id="search-heading" className="font-heading text-2xl">
           Search your diary
         </h2>
         <Link to="/moods" className="btn btn-ghost py-1.5">
@@ -81,7 +81,7 @@ export function DiarySearch() {
                     {new Date(`${h.page.date}T00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })} ·{' '}
                     {title(h.page.bookId)}
                   </span>
-                  <span className="mt-0.5 line-clamp-2 block font-hand text-lg leading-snug">{h.snippet}</span>
+                  <span className="mt-0.5 line-clamp-2 block font-heading text-lg leading-snug">{h.snippet}</span>
                 </Link>
               </li>
             )

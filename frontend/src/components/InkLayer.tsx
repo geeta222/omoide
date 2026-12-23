@@ -4,6 +4,7 @@ import {
   INK_SIZES,
   inkMap,
   isStroke,
+  linkUndo,
   LOCAL_INK,
   makeStroke,
   MAX_STROKES,
@@ -14,7 +15,8 @@ import {
   strokePath,
   type Stroke,
 } from '../lib/ink'
-import { getLocalUser } from '../lib/pageDocs'
+import { getLocalUser, peekPageDoc } from '../lib/pageDocs'
+import { foldBetween, spotAt } from '../lib/spread'
 import { useBookUi } from '../store/bookUi'
 import { usePrefs } from '../store/prefs'
 
@@ -42,18 +44,21 @@ function useStrokes(doc: Y.Doc) {
 
 /**
  * Pen and highlighter lines on one page, above the writing. With a drawing tool in hand
- * (on a page you may write on), pressing on the page draws or rubs out instead of placing the cursor.
+ * (on a page you may write on), pressing on the page draws or rubs out instead of placing the
+ * cursor. A line can run across the middle of the book onto the facing page: while you draw
+ * it's shown over the whole spread (SpreadInk), and when you let go each page keeps its part.
  */
-export function InkLayer({ doc, canEdit }: { doc: Y.Doc; canEdit: boolean }) {
+export function InkLayer({ doc, pageId, canEdit }: { doc: Y.Doc; pageId: string; canEdit: boolean }) {
   const strokes = useStrokes(doc)
   const tool = useBookUi((s) => (canEdit ? s.drawTool : null))
   const color = usePrefs((s) => s.inkColor)
   const sizeId = usePrefs((s) => s.inkSize)
   const svgRef = useRef<SVGSVGElement>(null)
   const [height, setHeight] = useState(VIEW * 1.2)
-  const [live, setLive] = useState<number[][] | null>(null)
-  const points = useRef<number[][]>([])
-  const [eraserAt, setEraserAt] = useState<{ x: number; y: number } | null>(null)
+  /** The line being drawn, in screen pixels: [x, y, pressure]. */
+  const points = useRef<number[][] | null>(null)
+  /** Pages the eraser has been on during this swipe (each gets one undo step). */
+  const swiped = useRef(new Set<Y.Doc>())
 
   // Keep the drawing's coordinate box the same shape as the page.
   useEffect(() => {
@@ -83,31 +88,52 @@ export function InkLayer({ doc, canEdit }: { doc: Y.Doc; canEdit: boolean }) {
   const marker = tool === 'marker'
   const width = marker ? size.marker : size.pen
 
-  const toPage = (e: { clientX: number; clientY: number }) => {
-    const box = svgRef.current!.getBoundingClientRect()
-    return { x: (e.clientX - box.left) / box.width, y: (e.clientY - box.top) / box.width }
+  const showLive = () => {
+    const box = svgRef.current?.getBoundingClientRect()
+    if (!points.current || !box) return
+    useBookUi.setState({ liveInk: { points: points.current.slice(), color, width, marker, pageWidth: box.width } })
   }
 
-  const erase = (x: number, y: number) => {
-    const ink = inkMap(doc)
-    const hit = strokes.filter(([id, s]) => ink.has(id) && strokeHit(s, x, y, ERASER_REACH)).map(([id]) => id)
-    if (hit.length) doc.transact(() => hit.forEach((id) => ink.delete(id)), LOCAL_INK)
+  /** Rub out whatever line is under this spot on screen, on this page or the facing one. */
+  const eraseAt = (clientX: number, clientY: number) => {
+    const spot = spotAt(pageId, clientX, clientY, '.ink-layer')
+    useBookUi.setState({
+      eraserAt: { x: clientX, y: clientY, r: ERASER_REACH * (spot?.box.width ?? 0), color },
+    })
+    const target = spot && writableDoc(spot.pageId, pageId, doc)
+    if (!target) return
+    if (!swiped.current.has(target)) {
+      swiped.current.add(target)
+      newUndoStep(target) // one swipe of the eraser = one undo (per page)
+    }
+    const ink = inkMap(target)
+    const hit: string[] = []
+    ink.forEach((s, id) => isStroke(s) && strokeHit(s, spot.x, spot.y, ERASER_REACH) && hit.push(id))
+    if (hit.length) target.transact(() => hit.forEach((id) => ink.delete(id)), LOCAL_INK)
   }
 
   const finish = () => {
-    if (!live) return
     const pts = points.current
-    points.current = []
-    setLive(null)
-    const ink = inkMap(doc)
-    if (ink.size >= MAX_STROKES) {
-      useBookUi.getState().showNotice(pageIdOf(svgRef.current), 'This page has all the drawing it can hold')
-      return
+    points.current = null
+    swiped.current.clear()
+    if (!pts) return
+    useBookUi.setState({ liveInk: null })
+    const docs: Y.Doc[] = []
+    for (const part of splitAtFold(pageId, pts)) {
+      const target = writableDoc(part.pageId, pageId, doc)
+      if (!target) continue // the facing page is read only: that part of the line isn't kept
+      const ink = inkMap(target)
+      if (ink.size >= MAX_STROKES) {
+        useBookUi.getState().showNotice(part.pageId, 'This page has all the drawing it can hold')
+        continue
+      }
+      const stroke = makeStroke(part.points, color, width, marker, getLocalUser()?.id ?? '')
+      if (!stroke) continue
+      newUndoStep(target)
+      target.transact(() => ink.set(newId(), stroke), LOCAL_INK)
+      docs.push(target)
     }
-    const stroke = makeStroke(pts, color, width, marker, getLocalUser()?.id ?? '')
-    if (!stroke) return
-    newUndoStep(doc)
-    doc.transact(() => ink.set(newId(), stroke), LOCAL_INK)
+    linkUndo(docs)
   }
 
   return (
@@ -122,55 +148,116 @@ export function InkLayer({ doc, canEdit }: { doc: Y.Doc; canEdit: boolean }) {
       onPointerDown={(e) => {
         if (!tool || e.button !== 0) return
         e.preventDefault()
+        // Keep getting the pointer when it crosses onto the facing page.
         e.currentTarget.setPointerCapture(e.pointerId)
-        const { x, y } = toPage(e)
         if (tool === 'eraser') {
-          newUndoStep(doc) // one swipe of the eraser = one undo
-          setEraserAt({ x, y })
-          erase(x, y)
+          swiped.current.clear()
+          eraseAt(e.clientX, e.clientY)
           return
         }
-        points.current = [[x, y, e.pointerType === 'pen' ? e.pressure || 0.5 : 0.5]]
-        setLive(points.current.slice())
+        points.current = [[e.clientX, e.clientY, e.pointerType === 'pen' ? e.pressure || 0.5 : 0.5]]
+        showLive()
       }}
       onPointerMove={(e) => {
         if (!tool) return
         if (tool === 'eraser') {
-          const { x, y } = toPage(e)
-          setEraserAt({ x, y })
-          if (e.buttons & 1) erase(x, y)
+          if (e.buttons & 1) eraseAt(e.clientX, e.clientY)
+          else {
+            const box = e.currentTarget.getBoundingClientRect()
+            useBookUi.setState({ eraserAt: { x: e.clientX, y: e.clientY, r: ERASER_REACH * box.width, color } })
+          }
           return
         }
-        if (!live) return
+        if (!points.current) return
         // Fast moves are grouped by the browser: use every point for a smooth line.
         const events = e.nativeEvent.getCoalescedEvents?.() ?? []
         for (const ev of events.length ? events : [e.nativeEvent]) {
-          const { x, y } = toPage(ev)
-          points.current.push([x, y, e.pointerType === 'pen' ? ev.pressure || 0.5 : 0.5])
+          points.current.push([ev.clientX, ev.clientY, e.pointerType === 'pen' ? ev.pressure || 0.5 : 0.5])
         }
-        setLive(points.current.slice())
+        showLive()
       }}
       onPointerUp={finish}
       onPointerCancel={finish}
-      onPointerLeave={() => setEraserAt(null)}
+      onPointerLeave={() => useBookUi.setState({ eraserAt: null })}
     >
       {paths.map(({ id, d, s }) => (
         <path key={id} d={d} fill={s.c} className={s.m ? 'ink-marker' : undefined} />
       ))}
-      {live && <path d={strokePath(live, width, marker, VIEW, false)} fill={color} className={marker ? 'ink-marker' : undefined} />}
-      {tool === 'eraser' && eraserAt && (
-        <circle
-          cx={eraserAt.x * VIEW}
-          cy={eraserAt.y * VIEW}
-          r={ERASER_REACH * VIEW}
-          className="ink-eraser"
-          style={{ '--ink': color } as CSSProperties}
-        />
-      )}
     </svg>
   )
 }
 
-function pageIdOf(el: Element | null): string {
-  return el?.closest('[data-page-id]')?.getAttribute('data-page-id') ?? ''
+/** This page's doc, or the facing page's if you may draw on it there. */
+function writableDoc(targetId: string, ownId: string, ownDoc: Y.Doc): Y.Doc | null {
+  if (targetId === ownId) return ownDoc
+  const e = peekPageDoc(targetId)
+  return e && e.status === 'ready' && e.role !== 'read' && !e.closed ? e.doc : null
+}
+
+/**
+ * Cut a line drawn on screen into a piece per page, in each page's own units. Where it
+ * crosses the fold, both pieces get the exact crossing point, so they meet seamlessly.
+ */
+export function splitAtFold(pageId: string, pts: number[][]): { pageId: string; points: number[][] }[] {
+  const parts: { pageId: string; box: DOMRect; points: number[][] }[] = []
+  let prev: { p: number[]; box: DOMRect } | null = null
+  const local = (box: DOMRect, x: number, y: number, pr: number) => [(x - box.left) / box.width, (y - box.top) / box.width, pr]
+  for (const p of pts) {
+    const spot = spotAt(pageId, p[0], p[1], '.ink-layer')
+    if (!spot) continue
+    let cur = parts[parts.length - 1]
+    if (!cur || cur.pageId !== spot.pageId) {
+      const next = { pageId: spot.pageId, box: spot.box, points: [] as number[][] }
+      if (cur && prev) {
+        const fold = foldBetween(prev.box, spot.box)
+        const t = p[0] === prev.p[0] ? 0 : (fold - prev.p[0]) / (p[0] - prev.p[0])
+        const y = prev.p[1] + t * (p[1] - prev.p[1])
+        const pr = prev.p[2] + t * (p[2] - prev.p[2])
+        cur.points.push(local(cur.box, fold, y, pr))
+        next.points.push(local(next.box, fold, y, pr))
+      }
+      parts.push(next)
+      cur = next
+    }
+    cur.points.push([spot.x, spot.y, p[2]])
+    prev = { p, box: spot.box }
+  }
+  return parts
+}
+
+/**
+ * The line being drawn and the eraser, over the whole open book (both pages), so a line can
+ * run across the middle. Positions come in screen pixels.
+ */
+export function SpreadInk() {
+  const live = useBookUi((s) => s.liveInk)
+  const eraser = useBookUi((s) => (s.drawTool === 'eraser' ? s.eraserAt : null))
+  const ref = useRef<SVGSVGElement>(null)
+  const box = ref.current?.getBoundingClientRect()
+  return (
+    <svg ref={ref} className="spread-ink" aria-hidden viewBox={box ? `0 0 ${box.width} ${box.height}` : undefined}>
+      {box && live && (
+        <path
+          d={strokePath(
+            live.points.map(([x, y, p]) => [(x - box.left) / live.pageWidth, (y - box.top) / live.pageWidth, p]),
+            live.width,
+            live.marker,
+            live.pageWidth,
+            false,
+          )}
+          fill={live.color}
+          className={live.marker ? 'ink-marker' : undefined}
+        />
+      )}
+      {box && eraser && (
+        <circle
+          cx={eraser.x - box.left}
+          cy={eraser.y - box.top}
+          r={eraser.r}
+          className="ink-eraser"
+          style={{ '--ink': eraser.color } as CSSProperties}
+        />
+      )}
+    </svg>
+  )
 }

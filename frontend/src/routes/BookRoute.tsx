@@ -9,7 +9,9 @@ import { DiarySettings } from '../components/DiarySettings'
 import { DrawPalette, DrawToggle } from '../components/DrawTool'
 import { Dustbin } from '../components/Dustbin'
 import { LaserTool } from '../components/LaserTool'
+import { NavArrows } from '../components/NavArrows'
 import { FlipBook, TWO_PAGE_MIN_WIDTH, type FlipBookHandle } from '../components/FlipBook'
+import { SpreadInk } from '../components/InkLayer'
 import { pictureIn } from '../components/PageEditor'
 import { SharePanel } from '../components/SharePanel'
 import { StickerTray } from '../components/StickerTray'
@@ -28,6 +30,7 @@ import {
   useUpdateBook,
 } from '../lib/hooks'
 import { useKeys } from '../lib/keys'
+import { binPage } from '../lib/sheets'
 import { dropPageDoc, flushAll, setNearPages } from '../lib/pageDocs'
 import { ownerUpkeep } from '../lib/sharing'
 import { useBookUi } from '../store/bookUi'
@@ -46,22 +49,43 @@ type Phase = 'closed' | 'opening' | 'open' | 'closing' | 'shutting'
 
 const COVER_WIDTH = 'min(86vw, 460px, max(240px, calc((100dvh - 300px) * 0.75)))'
 
-/** Page width ÷ height, like a real notebook page. */
-const PAGE_RATIO = 0.82
-/** The most of the free space the open book may take, so the theme shows around it. */
-const BOOK_FILL = 0.94
-const MAX_PAGE_HEIGHT = 980
+/**
+ * Page width ÷ height. A notebook page is about 0.78; when the window is wide we let pages
+ * grow wider (up to almost square), so there's more room to write instead of empty space.
+ */
+const PAGE_RATIO_MIN = 0.78
+const PAGE_RATIO_MAX = 0.96
+/** The most of the free space the open book may take (a little theme shows around it). */
+const BOOK_FILL = 0.985
+const MAX_PAGE_HEIGHT = 1100
 
-/** The open book's size: real page proportions, centred, with room around it. */
+/** The open book's size: as big as fits, centred. */
 function bookBox(stage: { w: number; h: number }) {
   const maxW = stage.w * BOOK_FILL
   const maxH = Math.min(stage.h * BOOK_FILL, MAX_PAGE_HEIGHT)
-  const spread = Math.min(maxW, maxH * PAGE_RATIO * 2)
+  const spread = Math.min(maxW, maxH * PAGE_RATIO_MAX * 2)
   if (spread >= TWO_PAGE_MIN_WIDTH) {
-    return { w: Math.floor(spread), h: Math.floor(spread / 2 / PAGE_RATIO), twoPages: true }
+    const ratio = Math.max(PAGE_RATIO_MIN, spread / 2 / maxH)
+    return { w: Math.floor(spread), h: Math.floor(Math.min(maxH, spread / 2 / ratio)), twoPages: true }
   }
-  const page = Math.min(maxW, maxH * PAGE_RATIO) // narrow or short window: one page at a time
-  return { w: Math.floor(page), h: Math.floor(page / PAGE_RATIO), twoPages: false }
+  const page = Math.min(maxW, maxH * PAGE_RATIO_MAX) // narrow or short window: one page at a time
+  const ratio = Math.max(PAGE_RATIO_MIN, page / maxH)
+  return { w: Math.floor(page), h: Math.floor(Math.min(maxH, page / ratio)), twoPages: false }
+}
+
+/**
+ * A transform that shrinks the open book onto the closed cover: its first page (the right
+ * one of a spread) lands exactly where the cover is. Opening runs it backwards.
+ */
+function onCover(frame: DOMRect, cover: DOMRect, twoPages: boolean): string {
+  const pageW = twoPages ? frame.width / 2 : frame.width
+  const s = cover.width / pageW
+  const cx = frame.left + frame.width / 2
+  const cy = frame.top + frame.height / 2
+  const pageCx = twoPages ? frame.left + frame.width * 0.75 : cx
+  const dx = cover.left + cover.width / 2 - (cx + (pageCx - cx) * s)
+  const dy = cover.top + cover.height / 2 - cy
+  return `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(${s.toFixed(4)})`
 }
 
 /** The size of an element, updated (after a short pause) when the window changes. */
@@ -158,13 +182,14 @@ export function BookRoute() {
   // (Friends can't add pages; a friend with one shared page just sees that page.)
   useEffect(() => {
     const n = pages.data?.length
-    if (n === undefined || !canWriteBook || evening.current || (n > 0 && n % 2 === 0)) return
+    // While a sheet is being torn out the count is briefly odd; the tear tops up itself.
+    if (n === undefined || !canWriteBook || evening.current || throwAway.isPending || (n > 0 && n % 2 === 0)) return
     evening.current = true
     addPage.mutate(
       { count: n === 0 ? 2 : 1, ...styleOf(pages.data![n - 1]), entry_date: localToday() },
       { onSettled: () => (evening.current = false) },
     )
-  }, [pages.data, addPage, canWriteBook])
+  }, [pages.data, addPage, canWriteBook, throwAway.isPending])
 
   // Carry-over needs to know if the last page can grow into new pages.
   const pageKey = pageIds.join(',')
@@ -235,6 +260,13 @@ export function BookRoute() {
     setNearPages(isOpen && nearKey ? nearKey.split(',') : [])
   }, [isOpen, nearKey])
   useEffect(() => () => setNearPages([]), [])
+
+  // Two facing pages work as one surface for drawing, the laser and stickers.
+  const spreadKey = isOpen && twoPages && visible.length === 2 ? visible.map((p) => p.id).join(',') : ''
+  useEffect(() => {
+    useBookUi.getState().setSpread(spreadKey ? spreadKey.split(',') : [])
+  }, [spreadKey])
+  useEffect(() => () => useBookUi.getState().setSpread([]), [])
 
   const here = usePresence(visible.map((p) => p.id))
   useEffect(() => {
@@ -349,15 +381,50 @@ export function BookRoute() {
 
   const phaseRef = useRef(phase)
   phaseRef.current = phase
+  const coverRef = useRef<HTMLButtonElement>(null)
+  /** Where the cover was when it opened: the pages grow out of it, and shrink back into it. */
+  const coverAt = useRef<DOMRect | null>(null)
+  const frameRef = useRef<HTMLDivElement>(null)
+  const grown = useRef(false)
+  const fromCover = !calm && !!coverAt.current
+
   const open = () => {
     if (phaseRef.current !== 'closed') return
     phaseRef.current = 'opening'
+    coverAt.current = coverRef.current?.getBoundingClientRect() ?? null
+    grown.current = false
     setPhase('opening')
-    setTimeout(() => setPhase('open'), calm ? 0 : 750)
+    setTimeout(() => setPhase('open'), calm ? 0 : 640) // the cover is most of the way open
   }
+
+  // The pages appear exactly over where the cover was, then grow to fill the window.
+  const frameReady = phase === 'open' && !!box
+  useLayoutEffect(() => {
+    const frame = frameRef.current
+    const cover = coverAt.current
+    if (!frameReady || !frame || !cover || calm || grown.current) return
+    grown.current = true
+    frame.animate([{ transform: onCover(frame.getBoundingClientRect(), cover, twoPages) }, { transform: 'none' }], {
+      duration: 720,
+      easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+    })
+  }, [frameReady, calm, twoPages])
+
   const close = async () => {
-    setPhase('closing') // pages zoom back down…
-    await Promise.all([relock(), new Promise((r) => setTimeout(r, calm ? 0 : 420))])
+    setPhase('closing') // pages shrink back onto the cover…
+    const frame = frameRef.current
+    const cover = coverAt.current
+    const shrink =
+      frame && cover && !calm
+        ? frame
+            .animate([{ transform: 'none' }, { transform: onCover(frame.getBoundingClientRect(), cover, twoPages) }], {
+              duration: 520,
+              easing: 'cubic-bezier(0.55, 0, 0.35, 1)',
+              fill: 'forwards',
+            })
+            .finished.catch(() => {})
+        : new Promise((r) => setTimeout(r, calm ? 0 : 420))
+    await Promise.all([relock(), shrink])
     setPhase('shutting') // …then the cover swings shut
     setTimeout(() => setPhase('closed'), 30)
   }
@@ -404,6 +471,7 @@ export function BookRoute() {
           </div>
         )}
         <button
+          ref={coverRef}
           onClick={() => unlocked && open()}
           aria-label={unlocked ? `Open ${book.data.title}` : `${book.data.title} is locked`}
           className="cover-stage relative cursor-pointer"
@@ -416,7 +484,7 @@ export function BookRoute() {
         </button>
 
         {unlocked ? (
-          <p className="font-hand text-2xl text-muted">{phase === 'opening' ? 'Opening…' : 'Tap the cover to open'}</p>
+          <p className="font-heading text-xl text-muted">{phase === 'opening' ? 'Opening…' : 'Tap the cover to open'}</p>
         ) : (
           <UnlockForm bookId={bookId} onUnlocked={open} />
         )}
@@ -449,12 +517,13 @@ export function BookRoute() {
       className={`fixed inset-0 z-20 flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] ${backdrop.image ? 'has-backdrop' : ''}`}
     >
       <Backdrop image={backdrop.image} pixel={backdrop.pixel} />
-      <header className="bars-in relative z-30 flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+      <header className={`${phase === 'closing' ? 'bars-out' : 'bars-in'} relative z-30 flex flex-wrap items-center justify-between gap-2 px-3 py-1.5`}>
         <div className="flex min-w-0 items-center gap-2">
+          <NavArrows />
           <button className="btn btn-ghost" onClick={close}>
             Close book
           </button>
-          <h1 className="font-hand truncate text-2xl">{book.data.title}</h1>
+          <h1 className="font-heading truncate text-2xl">{book.data.title}</h1>
           {!owner && (
             <span className="shrink-0 rounded-full bg-bg2 px-2 py-0.5 text-xs text-muted">
               {activePage?.role === 'read' ? 'Read only' : `${book.data.owner_name ?? 'A friend'}’s diary`}
@@ -478,10 +547,12 @@ export function BookRoute() {
 
       <div
         ref={stageRef}
-        className={`relative flex min-h-0 flex-1 items-center justify-center px-2 ${phase === 'closing' ? 'book-zoom-out' : 'book-zoom-in'}`}
+        className={`relative flex min-h-0 flex-1 items-center justify-center px-1 ${
+          fromCover ? '' : phase === 'closing' ? 'book-zoom-out' : 'book-zoom-in'
+        }`}
       >
         {ready && box ? (
-          <div className="book-frame" style={{ width: box.w, height: box.h }}>
+          <div ref={frameRef} className="book-frame" style={{ width: box.w, height: box.h }}>
             <FlipBook
               // remount when pages are added/removed, calm mode flips, or the window resizes
               key={`${pageIds.join(',')}|${calm}|${box.w}x${box.h}`}
@@ -495,8 +566,16 @@ export function BookRoute() {
               onFlip={setCurrent}
               onOrientation={() => {}}
             />
+            <SpreadInk />
+            {/* Curled-up corners: tap one to turn the page, like lifting a real one. */}
+            {!atStart && (
+              <button className="page-corner is-prev" onClick={() => flipRef.current?.prev()} aria-label="Turn back a page" title="Previous page" />
+            )}
+            {!atEnd && (
+              <button className="page-corner is-next" onClick={() => flipRef.current?.next()} aria-label="Turn the page" title="Next page" />
+            )}
           </div>
-        ) : (
+        ) : fromCover ? null : (
           <p className="p-10 text-center text-muted">Getting the pages ready…</p>
         )}
       </div>
@@ -508,7 +587,7 @@ export function BookRoute() {
       </div>
       <CutoutEditor />
 
-      <footer className="bars-in relative z-30 flex items-center justify-between gap-2 px-3 py-2">
+      <footer className={`${phase === 'closing' ? 'bars-out' : 'bars-in'} relative z-[60] flex items-center justify-between gap-2 px-3 py-1.5`}>
         <div className="flex items-center gap-1.5">
           <LaserTool />
           <DrawToggle disabled={!activeWritable} />
@@ -531,11 +610,7 @@ export function BookRoute() {
           )}
         </nav>
         {owner ? (
-          <Dustbin
-            pages={visible.map((p) => ({ id: p.id, number: list.indexOf(p) + 1 }))}
-            calm={calm}
-            onThrow={(id) => throwAway.mutateAsync(id)}
-          />
+          <Dustbin pages={visible.map((p) => binPage(list, list.indexOf(p), twoPages))} calm={calm} onTear={(ids) => throwAway.mutateAsync(ids)} />
         ) : (
           <span className="w-12" aria-hidden />
         )}

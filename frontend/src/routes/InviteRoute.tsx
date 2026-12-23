@@ -45,7 +45,7 @@ export function InviteRoute() {
     <div className="mx-auto flex max-w-md flex-col items-center gap-5 px-4 pt-6 pb-16 text-center">
       <BookCover theme={getTheme(p.theme)} cover={p.cover} night={night} title={p.book_title} size="sm" className="w-44" />
       <div>
-        <h1 className="font-hand text-4xl">{p.owner_name} shared a diary with you</h1>
+        <h1 className="font-heading text-3xl">{p.owner_name} shared a diary with you</h1>
         <p className="mt-2 text-muted">
           You can {how} {what}.
           {p.page_id ? ' Only that page: the rest of the diary stays private.' : ' New pages they add are shared too.'}
@@ -72,7 +72,7 @@ export function InviteRoute() {
 function Message({ title, body, to = '/' }: { title: string; body: string; to?: string }) {
   return (
     <div className="mx-auto max-w-md p-8 text-center">
-      <h1 className="font-hand text-4xl">{title}</h1>
+      <h1 className="font-heading text-3xl">{title}</h1>
       <p className="mt-2 mb-5 text-muted">{body}</p>
       <Link className="btn btn-primary" to={to}>
         {to === '/' ? 'Back to your shelf' : 'Open it'}

@@ -200,15 +200,18 @@ export function useDeletePage(bookId: string) {
 }
 
 /**
- * Throw a page away. If that leaves an odd number of pages, a blank one is added at the
- * end in the same step, so the diary still opens on two facing pages.
+ * Tear pages out (one side, or both sides of a sheet). If that leaves an odd number of pages,
+ * a blank one is added at the end in the same step, so the diary still opens on two facing pages.
  */
 export function useThrowAwayPage(bookId: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (pageId: string) => {
-      await api<void>(`/pages/${pageId}`, { method: 'DELETE', bookId })
-      const remaining = (qc.getQueryData<Page[]>(keys.pages(bookId)) ?? []).filter((p) => p.id !== pageId)
+    mutationFn: async (pageIds: string | string[]) => {
+      const ids = typeof pageIds === 'string' ? [pageIds] : pageIds
+      // Both sides of a sheet go together, so a reload in between never sees half a sheet.
+      await qc.cancelQueries({ queryKey: keys.pages(bookId) })
+      await Promise.all(ids.map((id) => api<void>(`/pages/${id}`, { method: 'DELETE', bookId })))
+      const remaining = (qc.getQueryData<Page[]>(keys.pages(bookId)) ?? []).filter((p) => !ids.includes(p.id))
       if (remaining.length > 0 && remaining.length % 2 === 0) return remaining
       const count = remaining.length === 0 ? 2 : 1
       const page_keys = await newPageKeys(qc.getQueryData<Book>(keys.book(bookId)), count)
@@ -219,9 +222,11 @@ export function useThrowAwayPage(bookId: string) {
       })
       return [...remaining, ...added]
     },
-    onSuccess: (pages, pageId) => {
-      dropPageDoc(pageId, true)
-      forgetPage(pageId)
+    onSuccess: (pages, pageIds) => {
+      for (const id of typeof pageIds === 'string' ? [pageIds] : pageIds) {
+        dropPageDoc(id, true)
+        forgetPage(id)
+      }
       qc.setQueryData(keys.pages(bookId), pages)
       void qc.invalidateQueries({ queryKey: keys.books, exact: true })
     },

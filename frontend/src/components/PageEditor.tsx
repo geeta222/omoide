@@ -2,6 +2,7 @@ import type { Editor } from '@tiptap/core'
 import Collaboration from '@tiptap/extension-collaboration'
 import CollaborationCaret from '@tiptap/extension-collaboration-caret'
 import Placeholder from '@tiptap/extension-placeholder'
+import { TextStyle } from '@tiptap/extension-text-style'
 import type { Transaction } from '@tiptap/pm/state'
 import { ReplaceStep } from '@tiptap/pm/transform'
 import { EditorContent, useEditor } from '@tiptap/react'
@@ -12,10 +13,12 @@ import type { Awareness } from 'y-protocols/awareness'
 import type * as Y from 'yjs'
 import { AuthorMark, Authorship, authorsIn } from '../lib/authorship'
 import { recentMood } from '../lib/ai/moodIndex'
+import { registerEditor } from '../lib/editors'
 import { promptFor } from '../lib/ai/prompts'
 import { usePageDoc } from '../lib/hooks'
 import { getLocalUser, retryLoad } from '../lib/pageDocs'
 import { fillAtEnd, isOverflowing, SKIP_FIT, takeTrailingWord } from '../lib/pageFit'
+import { LetterStyle } from '../lib/textStyle'
 import { useBookUi } from '../store/bookUi'
 
 /** TipTap editor bound to the page's Yjs doc. Autosave happens in pageDocs.ts. */
@@ -146,6 +149,9 @@ function BoundEditor({ pageId, doc, awareness, readOnly, placeholder }: BoundPro
           render: renderCaret,
           selectionRender: (user) => ({ nodeName: 'span', class: 'friend-selection', style: `--caret: ${user.color}` }),
         }),
+        // Colour and size for any letters (bold, italic and underline come with StarterKit).
+        TextStyle,
+        LetterStyle,
         AuthorMark,
         Authorship.configure({ author: getLocalUser }),
         Placeholder.configure({ placeholder: readOnly ? '' : placeholder }),
@@ -166,6 +172,9 @@ function BoundEditor({ pageId, doc, awareness, readOnly, placeholder }: BoundPro
     },
     [doc],
   )
+
+  // The toolbar above the book styles the writing on the page you're on.
+  useEffect(() => (editor ? registerEditor(pageId, editor) : undefined), [editor, pageId])
 
   // Read only can change while the page is open (the owner changed your access).
   useEffect(() => {

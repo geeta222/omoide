@@ -9,16 +9,19 @@ A diary that looks and feels like a real book: themes with falling petals, handw
 - Sign up and log in. Each new account gets a first diary.
 - A shelf with many diaries. Create, **name / rename**, delete, and pick a theme per diary.
 - An optional **lock code** per diary. The server refuses its pages until the code is entered, and your account password can reset a forgotten code.
-- A book cover that opens and closes. The diary always shows **two facing pages** (one at a time on phones), and "Add two pages" adds a whole spread.
-- Opening a diary **zooms it to fill the window**. Pages hold a **fixed amount** like real paper: writing carries on onto the next page, turning the page and adding new ones when needed.
-- A little **dustbin** beside the book: pick a page and watch it crumple and fly into the bin.
+- **Back / forward arrows** at the top of every screen, like a browser's, to move between the shelf, a diary and other pages.
+- A clean, readable app font (**Inter**, with **Newsreader** for headings). The diary pages keep their handwriting fonts.
+- A book cover that opens and closes: the pages **grow out of the cover** when you open it and shrink back onto it when you close it. The diary always shows **two facing pages** (one at a time on phones), and "Add two pages" adds a whole spread.
+- Opening a diary **fills the window** with big pages. Pages **turn like paper** (drag a page, or tap its curled corner). Pages hold a **fixed amount** like real paper: writing carries on onto the next page, turning the page and adding new ones when needed.
+- A little **dustbin** beside the book: pick a page to **tear out**. It asks whether to tear out the whole sheet (the front and back of the same paper) or only that side, then rips the page from the spine and drops it in the bin.
 - **Sakura** (falling petals) and **Autumn** (falling maple leaves) themes, each with a **night mode**.
 - **Calm mode** turns off all motion. It also switches on automatically when the OS is set to reduce motion.
 - Handwriting fonts: Caveat, Dancing Script, Homemade Apple and Indie Flower. Hover a font to preview it on your page.
-- Ink colors (black, blue, brown, pink) and **eight papers** per page: lined, plain, dotted, grid, handmade, kraft, a **sakura frame** with binder rings, and **scrapbook** with a denim star and a gold clip.
+- **Letter styling**: **bold**, *italic*, underline, bigger / smaller letters, and a colour for any letter, word or line (ten colours, or any colour).
+- **Eight papers** per page: lined, plain, dotted, grid, handmade, kraft, a **sakura frame** with binder rings, and **scrapbook** with a denim star and a gold clip.
 - A **cover collection** (kitties, Starry Night, pixel blossom, pink tiles, meadow, sea, denim, gingham, and more) and a **background picture** of your choice behind the book, with a "Soften" slider. You can also use your own photo, kept on your device only.
 - A date and time bar on every page.
-- **Drawing** on any page: pen, highlighter and eraser, seven colours (or any colour) and three sizes, with undo. Lines are smoothed as you draw and kept small when saved.
+- **Drawing** on any page: pen, highlighter and eraser, seven colours (or any colour) and three sizes, with undo. Lines are smoothed as you draw and kept small when saved. The open book is **one surface**: a line, the eraser, the laser pen and stickers all carry on across the middle onto the facing page.
 - **Stickers**: a starter pack of glossy pastel stickers, or **your own pictures**. Paste a picture (Ctrl+V) or pick a file: a plain background is removed automatically, and you can cut it out by hand (lasso, erase, restore). Move, resize, turn and peel stickers off. Your pictures are kept in **My stickers** to use again.
 - The writing editor (TipTap). Each page is a **Yjs document** and **autosaves** with no Save button.
 - A daily quote reminder at a time you choose.

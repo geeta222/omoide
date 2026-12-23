@@ -9,15 +9,16 @@ export interface FontDef {
   load: () => Promise<unknown>
 }
 
-// Each font is its own code-split chunk: nothing downloads until it is picked.
+// Each font is its own code-split chunk: nothing downloads until it is picked. Bold comes
+// along where the font has one (the others are thickened by the browser).
 export const FONTS: FontDef[] = [
-  { id: 'caveat', label: 'Caveat', family: "'Caveat'", size: '1.6rem', load: () => import('@fontsource/caveat/400.css') },
+  { id: 'caveat', label: 'Caveat', family: "'Caveat'", size: '1.6rem', load: () => Promise.all([import('@fontsource/caveat/400.css'), import('@fontsource/caveat/700.css')]) },
   {
     id: 'dancing-script',
     label: 'Dancing Script',
     family: "'Dancing Script'",
     size: '1.35rem',
-    load: () => import('@fontsource/dancing-script/400.css'),
+    load: () => Promise.all([import('@fontsource/dancing-script/400.css'), import('@fontsource/dancing-script/700.css')]),
   },
   {
     id: 'homemade-apple',

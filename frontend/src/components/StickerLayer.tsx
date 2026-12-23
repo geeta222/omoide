@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import type * as Y from 'yjs'
-import { LOCAL_INK, newUndoStep, UNIT } from '../lib/ink'
+import { usePageDoc } from '../lib/hooks'
+import { linkUndo, LOCAL_INK, newId, newUndoStep, UNIT } from '../lib/ink'
+import { peekPageDoc } from '../lib/pageDocs'
+import { facing } from '../lib/spread'
 import {
   isPlaced,
   MAX_WIDTH,
@@ -110,10 +113,14 @@ export function StickerLayer({ doc, pageId, canEdit }: { doc: Y.Doc; pageId: str
       const dx = ((e.clientX - g.px) / width) * UNIT
       const dy = ((e.clientY - g.py) / width) * UNIT
       const h = layerRef.current ? (layerRef.current.clientHeight / width) * UNIT : UNIT * 1.3
+      // Keep at least a corner on the book, so a sticker can't be lost off the edge. With a
+      // facing page it can go across the middle onto that page.
+      const other = facing(pageId)
+      const lo = (other?.side === 'left' ? -UNIT : 0) - g.start.w * 0.35
+      const hi = (other?.side === 'right' ? 2 * UNIT : UNIT) + g.start.w * 0.35
       p = {
         ...g.start,
-        // Keep at least a corner on the page, so a sticker can't be lost off the edge.
-        x: Math.round(Math.min(UNIT + g.start.w * 0.35, Math.max(-g.start.w * 0.35, g.start.x + dx))),
+        x: Math.round(Math.min(hi, Math.max(lo, g.start.x + dx))),
         y: Math.round(Math.min(h + 300, Math.max(-300, g.start.y + dy))),
       }
     } else {
@@ -126,13 +133,35 @@ export function StickerLayer({ doc, pageId, canEdit }: { doc: Y.Doc; pageId: str
       p = { ...g.start, w: Math.round(w), r: Math.round(r) }
     }
     setMoving({ id: g.id, p })
+    useBookUi.setState({ dragSticker: { pageId, id: g.id, p } })
     save(g.id, p, false)
   }
   const onUp = () => {
     const g = gesture.current
     gesture.current = null
-    if (g && moving?.id === g.id) save(g.id, moving.p, true)
+    useBookUi.setState({ dragSticker: null })
+    if (g && moving?.id === g.id) drop(g.id, moving.p)
     setMoving(null)
+  }
+
+  /** Put a sticker down: on the facing page if most of it is over there. */
+  const drop = (id: string, p: Placed) => {
+    const other = facing(pageId)
+    const over = other && ((other.side === 'right' && p.x > UNIT) || (other.side === 'left' && p.x < 0))
+    const entry = over ? peekPageDoc(other.id) : undefined
+    if (!over || !entry || entry.status !== 'ready' || entry.role === 'read' || entry.closed) {
+      // Stays on this page (the facing page is read only, or it never went over).
+      save(id, { ...p, x: Math.round(Math.min(UNIT + p.w * 0.35, Math.max(-p.w * 0.35, p.x))) }, true)
+      return
+    }
+    const target = entry.doc
+    const moved: Placed = { ...p, x: p.x + (other.side === 'right' ? -UNIT : UNIT), z: topZ(target) }
+    const newKey = newId()
+    newUndoStep(target)
+    target.transact(() => stickerMap(target).set(newKey, moved), LOCAL_INK)
+    doc.transact(() => stickerMap(doc).delete(id), LOCAL_INK)
+    linkUndo([doc, target]) // undo puts it back on this page in one go
+    select(`${other.id}/${newKey}`)
   }
 
   return (
@@ -144,6 +173,7 @@ export function StickerLayer({ doc, pageId, canEdit }: { doc: Y.Doc; pageId: str
       onPointerUp={onUp}
       onPointerCancel={onUp}
     >
+      {width > 0 && <FacingStickers pageId={pageId} width={width} />}
       {width > 0 &&
         items.map(([id, stored]) => {
           const p = moving?.id === id ? moving.p : stored
@@ -252,6 +282,50 @@ export function StickerLayer({ doc, pageId, canEdit }: { doc: Y.Doc; pageId: str
           )
         })}
     </div>
+  )
+}
+
+/**
+ * Stickers on the facing page that reach across the middle of the book: their part that's
+ * over this page is drawn here (looked at only; they belong to the other page).
+ */
+function FacingStickers({ pageId, width }: { pageId: string; width: number }) {
+  const spread = useBookUi((s) => s.spread)
+  const other = spread.length === 2 && spread.includes(pageId) ? facing(pageId) : null
+  if (!other) return null
+  return <Overhang facingId={other.id} side={other.side} width={width} />
+}
+
+function Overhang({ facingId, side, width }: { facingId: string; side: 'left' | 'right'; width: number }) {
+  const { doc, status } = usePageDoc(facingId)
+  const items = useStickers(doc)
+  const drag = useBookUi((s) => (s.dragSticker?.pageId === facingId ? s.dragSticker : null))
+  if (status !== 'ready') return null
+  const shift = side === 'right' ? UNIT : -UNIT
+  const fold = side === 'right' ? UNIT : 0
+  return (
+    <>
+      {items.map(([id, stored]) => {
+        const p = drag?.id === id ? drag.p : stored
+        const x = p.x + shift
+        const h = (p.w * p.a) / 1000
+        if (Math.abs(x - fold) > Math.hypot(p.w, h) / 2) return null // nowhere near this page
+        const w = (p.w / UNIT) * width
+        const style: CSSProperties = {
+          left: (x / UNIT) * width - w / 2,
+          top: (p.y / UNIT) * width - (w * p.a) / 1000 / 2,
+          width: w,
+          height: (w * p.a) / 1000,
+          transform: `rotate(${p.r}deg)`,
+          zIndex: drag?.id === id ? 1000 : undefined,
+        }
+        return (
+          <div key={`over-${id}`} className="sticker sticker-overhang" style={style} aria-hidden>
+            <StickerImage src={p.s} />
+          </div>
+        )
+      })}
+    </>
   )
 }
 

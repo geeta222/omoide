@@ -155,7 +155,7 @@ function Editor({ file, pageId }: { file: Blob; pageId: string }) {
         className="rise flex max-h-[96dvh] w-[min(40rem,100%)] flex-col gap-3 rounded-2xl bg-paper p-4 shadow-2xl"
       >
         <div className="flex items-center justify-between gap-2">
-          <h2 className="font-hand text-2xl">Make a sticker</h2>
+          <h2 className="font-heading text-2xl">Make a sticker</h2>
           <button className="btn btn-ghost px-2.5 py-1" onClick={close} disabled={busy} aria-label="Cancel">
             ✕
           </button>

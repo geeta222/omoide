@@ -54,7 +54,7 @@ export const DiaryPage = forwardRef<HTMLDivElement, Props>(function DiaryPage({ 
           <div className="paper-body pt-[0.4rem]">
             <PageEditor pageId={pageId} index={index} />
           </div>
-          <footer className="flex items-center justify-between px-[1.4rem] py-2 font-ui text-[0.7rem] text-muted select-none">
+          <footer className="flex items-center justify-between px-[2.9rem] py-2 font-ui text-[0.7rem] text-muted select-none">
             <PageStatus pageId={pageId} />
             <span className="flex items-center gap-1.5">
               <PageMoodBadge pageId={pageId} />
@@ -90,7 +90,7 @@ function PageArt({ pageId }: { pageId: string }) {
   return (
     <>
       <StickerLayer doc={doc} pageId={pageId} canEdit={canEdit} />
-      <InkLayer doc={doc} canEdit={canEdit} />
+      <InkLayer doc={doc} pageId={pageId} canEdit={canEdit} />
     </>
   )
 }

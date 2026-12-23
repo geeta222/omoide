@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import type { Author } from '../lib/authorship'
 import type { FontId } from '../lib/api'
 import type { InkTool } from '../lib/ink'
+import type { Placed } from '../lib/stickers'
 
 interface BookUiState {
   /** The page the style panel edits (last one you touched, or the visible one). */
@@ -31,6 +32,18 @@ interface BookUiState {
   /** The sticker you last tapped (shows its handles), as "pageId/stickerId". */
   selectedSticker: string | null
   setSelectedSticker: (id: string | null) => void
+  /** The two facing pages on screen, left then right (empty when one page shows at a time). */
+  spread: string[]
+  setSpread: (spread: string[]) => void
+  /**
+   * The line being drawn right now, in screen pixels. It's shown over the whole spread, so it
+   * runs across the middle of the book; when it's done it's saved to each page it crossed.
+   */
+  liveInk: { points: number[][]; color: string; width: number; marker: boolean; pageWidth: number } | null
+  /** The eraser's spot, in screen pixels (radius too), shown over the whole spread. */
+  eraserAt: { x: number; y: number; r: number; color: string } | null
+  /** A sticker being dragged, so the facing page can show the part that's over it. */
+  dragSticker: { pageId: string; id: string; p: Placed } | null
   /** A picture waiting in the cut-out editor, and the page it's going on. */
   cutout: { file: Blob; pageId: string } | null
   setCutout: (cutout: BookUiState['cutout']) => void
@@ -62,6 +75,11 @@ export const useBookUi = create<BookUiState>()((set) => ({
   setDrawTool: (drawTool) => set(drawTool ? { drawTool, laserOn: false, selectedSticker: null } : { drawTool }),
   selectedSticker: null,
   setSelectedSticker: (selectedSticker) => set({ selectedSticker }),
+  spread: [],
+  setSpread: (spread) => set((s) => (s.spread.join() === spread.join() ? {} : { spread })),
+  liveInk: null,
+  eraserAt: null,
+  dragSticker: null,
   cutout: null,
   setCutout: (cutout) => set({ cutout }),
   setBookAccess: (canAddPages, pageOrder) => set({ canAddPages, pageOrder }),

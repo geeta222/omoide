@@ -74,7 +74,7 @@ function QuoteCard({ onClose }: { onClose: () => void }) {
         <p className="text-sm text-muted">Couldn’t fetch a quote right now.</p>
       ) : quote ? (
         <blockquote>
-          <p className="font-hand text-2xl leading-snug">“{quote.text}”</p>
+          <p className="font-heading text-xl leading-snug italic">“{quote.text}”</p>
           {quote.author && <footer className="mt-2 text-right text-sm text-muted">— {quote.author}</footer>}
         </blockquote>
       ) : (

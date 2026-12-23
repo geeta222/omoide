@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FontId, Page } from '../lib/api'
-import { FONT_FALLBACK, FONTS, getFont, inkHex, INKS, loadFont } from '../lib/fonts'
+import { FONT_FALLBACK, FONTS, getFont, inkHex, loadFont } from '../lib/fonts'
 import { useUpdatePage } from '../lib/hooks'
 import { useBookUi } from '../store/bookUi'
 import { usePrefs } from '../store/prefs'
 import { PaperPicker } from './PaperPicker'
+import { TextTools } from './TextTools'
 
-/** Font, ink and paper for the active page. Hovering a font previews it live on the page. */
+/** Font, letter style and paper for the active page. Hovering a font previews it live on the page. */
 export function StylePanel({ bookId, page }: { bookId: string; page: Page | undefined }) {
   const update = useUpdatePage(bookId)
   const night = usePrefs((s) => s.nightMode)
@@ -107,23 +108,8 @@ export function StylePanel({ bookId, page }: { bookId: string; page: Page | unde
         )}
       </div>
 
-      {/* ink */}
-      <div role="radiogroup" aria-label="Ink color" className="flex items-center gap-1.5">
-        {INKS.map((ink) => (
-          <button
-            key={ink.id}
-            role="radio"
-            aria-checked={page.ink_color === ink.id}
-            aria-label={`${ink.label} ink`}
-            title={`${ink.label} ink`}
-            onClick={() => update.mutate({ id: page.id, ink_color: ink.id })}
-            className={`h-7 w-7 rounded-full border-2 transition-transform ${
-              page.ink_color === ink.id ? 'scale-110 border-accent' : 'border-transparent'
-            }`}
-            style={{ background: night ? ink.night : ink.day }}
-          />
-        ))}
-      </div>
+      {/* bold, italic, underline, size and colour for the letters you pick */}
+      <TextTools pageId={page.id} />
 
       {/* paper */}
       <PaperPicker bookId={bookId} page={page} />

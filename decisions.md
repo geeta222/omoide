@@ -386,3 +386,43 @@ Two offline problems turned up and were fixed:
 - **Unit tests** (`src/lib/ai/ai.test.ts`): feelings to moods, cutting text into pieces, the care rule, search ranking, prompts, and reading text out of a page.
 - **End-to-end** (`e2e/moods.spec.ts`): switching on, a page getting its mood, finding it by meaning, opening at that page, the calendar and table, and switching off.
   It uses a small stand-in for the models (`VITE_AI_FAKE`, `src/lib/ai/fakeAi.ts`) so CI doesn't download 91 MB every run. The stand-in isn't in a real build. The real models are checked by `ai-eval/` and the timings above.
+
+## Feedback round 3: navigation, fonts, letter styling, a bigger book, one surface
+
+### Back and forward arrows
+**What:** ← and → buttons at the top left of every screen (and in the open book's header). They use the browser's own history, so they match the browser's buttons. ← on the first screen of a visit goes to the shelf.
+**Why:** the shelf, a diary and the moods page had no way back except the browser's button, which is hidden in an installed app (PWA).
+
+### App font: Inter and Newsreader
+**What:** the app's buttons, labels and text use **Inter**; headings use **Newsreader** (a calm serif). Both are free (SIL Open Font License) and bundled with the app, so they work offline.
+**Why:** asked for the look of fable.co. Fable uses Inter for text and Heldane Display (a paid font by Klim) for headings. Newsreader is the closest free match to Heldane. Diary pages and the book cover keep their handwriting fonts, as asked.
+
+### Letter styling
+**What:** the page toolbar has **B / I / U**, **A− / A+** (six sizes, from 75% to 150%), and a **letter colour** popover (ten colours, or any colour from a picker). They work on the selected letters, or on what you type next. Shortcuts: Ctrl+B / I / U, Ctrl+Shift+> / <. This replaces the old per-page ink colour.
+**How:** bold, italic and underline come with TipTap. Colour and size are attributes on TipTap's `textStyle` mark, added by a small `LetterStyle` extension.
+**Safety:** shared pages are written by other people, so values are checked when read and when written. Only the named colours (`var(--ink-…)`) and plain `#rrggbb` colours, and only the six sizes, are allowed. Anything else is dropped, so a crafted page can't inject CSS.
+**Colours in night mode:** the named colours have night versions, so blue text stays readable on dark paper. Picked `#hex` colours stay as picked.
+**Ruled lines:** bigger letters don't push the line spacing apart (`line-height: 0` on sized text), so writing stays on the paper's lines.
+
+### A bigger book
+The open book now fills up to 98.5% of the space left under the toolbars (was a fixed page shape with margins). The page shape adapts between 0.78 and 0.96 width:height to the window. On a 1400×900 window each page grew from 583×712 to 676×704 px.
+
+### Turning pages like paper
+Pages turn with page-flip's curl animation (1 second, with a deeper shadow), and always from the bottom corner, like a thumb. Each outer bottom corner of the open book shows a small **curled corner**: hover lifts it a little more, clicking turns the page. Calm mode, and the OS "reduce motion" setting, still turn pages instantly.
+
+### Tearing out a page, and the other side of the sheet
+**What:** the dustbin asks which page, then, for a page that has a back, "**Tear out both sides?**": the whole sheet (both pages), only this page, or keep it. Page 1 and the last page are glued to the covers, so they're single sides. The page then **rips from the spine** (top first, with a ragged edge, a thin strip staying behind for a moment) and falls into the bin.
+**Sheets:** the book opens on pages 1 and 2; turning page 2 shows page 3 on its back. So sheets are 2+3, 4+5, … (`src/lib/sheets.ts`, unit-tested).
+**Fix found by the new test:** tearing two pages left the page count briefly odd, and the "always two facing pages" top-up added a page in between. Both sides are now deleted together, and the top-up waits while a tear is running.
+**Why not a crumple any more:** asked for "like real tearing".
+
+### The open book is one surface
+**What:** a line, the eraser, the laser pen and stickers carry on across the middle of the open book onto the facing page, with no wall at the fold.
+**How (drawing):** while drawing, the line is shown on one layer over both pages. When you let go, it is **cut at the fold** into one piece per page, both pieces sharing the exact crossing point so they meet seamlessly. Each piece is saved in its own page's document.
+**Why split per page instead of a "spread" drawing:** each page is a separate encrypted document that can be **shared on its own**. A drawing stored on the spread would leak onto a page shared alone, or vanish from it. Splitting keeps sharing and encryption per page.
+**Undo:** both halves are linked, so one undo takes back the whole line on both pages.
+**Laser:** when the pointer crosses the fold, the line hands over to the facing page's live channel at the fold point, so friends see one continuous line.
+**Stickers:** dragging a sticker past the fold moves it to the facing page (a copy goes there and the original is removed, as one undo step). While a sticker overhangs the fold, the overhang shows on the facing page. A read-only facing page stops the sticker at the edge.
+
+### Opening and closing
+Opening: the cover swings open, then the pages **grow out of the cover's spot** on the screen to full size (0.7 s). Closing: the pages shrink back onto the cover (0.5 s) and it shuts. The header and toolbars slide away while closing. When there's no cover on screen (a direct link to a page), it uses the old zoom.

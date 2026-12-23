@@ -1,4 +1,6 @@
-import '@fontsource/caveat/400.css' // the UI's handwriting accent font, and the default page font
+import '@fontsource/caveat/400.css' // the default handwriting on diary pages
+import '@fontsource-variable/inter' // the app's text (like fable.co)
+import '@fontsource-variable/newsreader' // the app's headings (a free serif in the spirit of fable.co's)
 import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister'
 import { onlineManager, QueryClient } from '@tanstack/react-query'
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'

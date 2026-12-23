@@ -76,7 +76,7 @@ function SetUpKeys({ me, onMade }: { me: Me; onMade: (recoveryKey: string) => vo
 
   return (
     <Card>
-      <h2 className="font-hand text-3xl text-accent">Lock your diaries</h2>
+      <h2 className="font-heading text-2xl text-accent">Lock your diaries</h2>
       <p className="mt-2 text-sm text-muted">
         Omoide now encrypts every page in your browser before it’s saved. Only you, and friends you share a page with,
         can read it. Not even the server can.
@@ -94,7 +94,7 @@ function NewDevice({ me, onSkip }: { me: Me; onSkip: () => void }) {
   const [tab, setTab] = useState<'qr' | 'recovery'>('qr')
   return (
     <Card>
-      <h2 className="font-hand text-3xl text-accent">Open your diaries here</h2>
+      <h2 className="font-heading text-2xl text-accent">Open your diaries here</h2>
       <p className="mt-1 mb-4 text-sm text-muted">
         Your diaries are encrypted, and this device doesn’t have your key yet.
       </p>

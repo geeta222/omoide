@@ -36,7 +36,7 @@ export function MoodsRoute() {
   if (!aiOn) {
     return (
       <div className="mx-auto max-w-xl px-4 pt-8 pb-16 text-center">
-        <h1 className="font-hand text-4xl">Your moods</h1>
+        <h1 className="font-heading text-3xl">Your moods</h1>
         <p className="mt-3 text-muted">
           Switch on mood &amp; smart search to see how your days felt. It runs on this device only: your writing never leaves it.
         </p>
@@ -66,7 +66,7 @@ export function MoodsRoute() {
           <Link to="/" className="text-sm text-muted hover:text-accent">
             ← Your shelf
           </Link>
-          <h1 className="font-hand text-4xl sm:text-5xl">Your moods</h1>
+          <h1 className="font-heading text-3xl sm:text-4xl">Your moods</h1>
           <p className="mt-1 text-sm text-muted">Read from your own diaries, on this device only. A guess, not a judgement.</p>
         </div>
         <div className="flex flex-col items-end gap-1">
@@ -86,7 +86,7 @@ export function MoodsRoute() {
             <button className="icon-btn h-9 w-9" onClick={() => shift(-1)} aria-label="Previous month">
               ‹
             </button>
-            <h2 id="cal-heading" className="font-hand text-2xl">
+            <h2 id="cal-heading" className="font-heading text-2xl">
               {monthName(month.y, month.m)}
             </h2>
             <button className="icon-btn h-9 w-9" onClick={() => shift(1)} disabled={isThisMonth} aria-label="Next month">
@@ -98,7 +98,7 @@ export function MoodsRoute() {
         </section>
 
         <section aria-labelledby="trend-heading" className="glass rounded-3xl p-4 sm:p-5">
-          <h2 id="trend-heading" className="font-hand text-2xl">
+          <h2 id="trend-heading" className="font-heading text-2xl">
             Month by month
           </h2>
           <p className="mb-3 text-xs text-muted">Days you wrote, by how they felt. Last six months.</p>

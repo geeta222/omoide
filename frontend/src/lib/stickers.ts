@@ -78,7 +78,7 @@ export function isPlaced(v: unknown): v is Placed {
     (typeof src.img === 'string' && /^[0-9a-f-]{36}$/.test(src.img) && typeof src.key === 'string' && src.key.length === 44)
   return (
     okSrc &&
-    num(p.x, -UNIT, 2 * UNIT) &&
+    num(p.x, -2 * UNIT, 3 * UNIT) && // room to be dragged across onto the facing page
     num(p.y, -UNIT, 3 * UNIT) &&
     num(p.w, MIN_WIDTH, MAX_WIDTH) &&
     num(p.a, 50, 20000) &&

@@ -1,12 +1,18 @@
 import { useEffect, useRef } from 'react'
 import { usePageDoc } from '../lib/hooks'
 import { drawTrails, LaserReceiver, LaserSender, type Trail } from '../lib/laser'
+import { foldBetween, spotAt } from '../lib/spread'
 import { useBookUi } from '../store/bookUi'
 import { usePrefs } from '../store/prefs'
 
+/** Each open page's laser, so a line can carry on onto the facing page. */
+const lasers = new Map<string, { sender: LaserSender; kick: () => void }>()
+
 /**
  * A see-through canvas over one page. With the laser pen on, pressing and dragging draws a
- * glowing line that fades away. Friends' laser lines on this page show here too, live.
+ * glowing line that fades away. It runs across the middle of the book: past the fold it
+ * carries on on the facing page (and friends on that page see it there). Friends' laser
+ * lines on this page show here too, live.
  */
 export function LaserLayer({ pageId }: { pageId: string }) {
   const { awareness } = usePageDoc(pageId)
@@ -16,7 +22,6 @@ export function LaserLayer({ pageId }: { pageId: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const sender = useRef<LaserSender | null>(null)
   const drawing = useRef(false)
-  const kick = useRef<() => void>(() => {})
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -26,6 +31,8 @@ export function LaserLayer({ pageId }: { pageId: string }) {
     const friends = new LaserReceiver()
     sender.current = mine
     let frame = 0
+    const self = { sender: mine, kick: () => start() }
+    lasers.set(pageId, self)
 
     const fit = () => {
       const dpr = window.devicePixelRatio || 1
@@ -45,7 +52,6 @@ export function LaserLayer({ pageId }: { pageId: string }) {
     const start = () => {
       if (!frame) frame = requestAnimationFrame(tick)
     }
-    kick.current = start
 
     const onChange = () => {
       if (friends.read(awareness, performance.now())) start()
@@ -59,30 +65,53 @@ export function LaserLayer({ pageId }: { pageId: string }) {
     fit()
 
     return () => {
+      if (lasers.get(pageId) === self) lasers.delete(pageId)
       awareness.off('change', onChange)
       ro.disconnect()
       cancelAnimationFrame(frame)
       mine.destroy()
       sender.current = null
-      kick.current = () => {}
     }
-  }, [awareness])
+  }, [awareness, pageId])
 
   useEffect(() => {
     if (sender.current) sender.current.color = color
   }, [color])
 
-  const point = (e: React.PointerEvent<HTMLCanvasElement>, start: boolean) => {
-    const box = e.currentTarget.getBoundingClientRect()
-    if (!box.width || !box.height) return
-    sender.current?.add((e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height, start)
-    kick.current()
+  /** The page the line is on right now (it changes when it crosses the fold). */
+  const onPage = useRef<{ id: string; box: DOMRect } | null>(null)
+  const last = useRef<{ x: number; y: number } | null>(null)
+
+  /** Add a point (screen pixels) to the line, on whichever page it's over. */
+  const point = (clientX: number, clientY: number, first: boolean) => {
+    const spot = spotAt(pageId, clientX, clientY, '.laser-layer', true)
+    const target = spot && lasers.get(spot.pageId)
+    if (!spot || !target) return
+    const was = onPage.current
+    if (!first && was && was.id !== spot.pageId && last.current) {
+      // Crossing the fold: finish the line on one page exactly where it starts on the other.
+      const fold = foldBetween(was.box, spot.box)
+      const p = last.current
+      const t = clientX === p.x ? 0 : (fold - p.x) / (clientX - p.x)
+      const y = p.y + t * (clientY - p.y)
+      const old = lasers.get(was.id)
+      old?.sender.add((fold - was.box.left) / was.box.width, (y - was.box.top) / was.box.height, false)
+      old?.sender.end()
+      old?.kick()
+      target.sender.add((fold - spot.box.left) / spot.box.width, (y - spot.box.top) / spot.box.height, true)
+    }
+    target.sender.add(spot.x, spot.y, first)
+    target.kick()
+    onPage.current = { id: spot.pageId, box: spot.box }
+    last.current = { x: clientX, y: clientY }
   }
 
   const stop = () => {
     if (!drawing.current) return
     drawing.current = false
-    sender.current?.end()
+    if (onPage.current) lasers.get(onPage.current.id)?.sender.end()
+    onPage.current = null
+    last.current = null
   }
 
   return (
@@ -98,19 +127,14 @@ export function LaserLayer({ pageId }: { pageId: string }) {
         e.stopPropagation()
         e.currentTarget.setPointerCapture(e.pointerId)
         drawing.current = true
-        point(e, true)
+        onPage.current = null
+        point(e.clientX, e.clientY, true)
       }}
       onPointerMove={(e) => {
         if (!on || !drawing.current) return
         // Fast moves are grouped by the browser; use every point for a smooth line.
         const events = e.nativeEvent.getCoalescedEvents?.() ?? []
-        if (events.length > 1) {
-          const box = e.currentTarget.getBoundingClientRect()
-          for (const ev of events) {
-            sender.current?.add((ev.clientX - box.left) / box.width, (ev.clientY - box.top) / box.height, false)
-          }
-          kick.current()
-        } else point(e, false)
+        for (const ev of events.length ? events : [e.nativeEvent]) point(ev.clientX, ev.clientY, false)
       }}
       onPointerUp={stop}
       onPointerCancel={stop}

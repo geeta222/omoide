@@ -124,6 +124,7 @@ test('two people write on the same page live, and read only is read only', async
   const rahulRow = aiko.page.locator('li', { hasText: rahul.email })
   await rahulRow.getByRole('button', { name: 'Remove' }).click()
   await rahulRow.getByRole('button', { name: 'Remove' }).click()
+  await aiko.page.keyboard.press('Escape') // close the Share panel (it opens over the left page)
   await expect(rahul.page.getByText(/isn’t shared with you any more|no longer have access/).first()).toBeVisible()
   // ...and his browser can no longer fetch anything from it.
   const rahulAuth = { Authorization: `Bearer ${await token(rahul.page)}` }

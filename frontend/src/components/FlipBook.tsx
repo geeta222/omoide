@@ -20,8 +20,8 @@ interface Props {
 }
 
 interface PageFlipApi {
-  flipNext: () => void
-  flipPrev: () => void
+  flipNext: (corner?: 'top' | 'bottom') => void
+  flipPrev: (corner?: 'top' | 'bottom') => void
   turnToNextPage: () => void
   turnToPrevPage: () => void
   getUI?: () => { onResize?: () => void } | undefined
@@ -48,12 +48,12 @@ export const FlipBook = forwardRef<FlipBookHandle, Props>(function FlipBook(
     next: () => {
       const pf = flipRef.current?.pageFlip()
       if (calm) pf?.turnToNextPage()
-      else pf?.flipNext()
+      else pf?.flipNext('bottom') // lifted from the bottom corner, the way a hand turns a page
     },
     prev: () => {
       const pf = flipRef.current?.pageFlip()
       if (calm) pf?.turnToPrevPage()
-      else pf?.flipPrev()
+      else pf?.flipPrev('bottom')
     },
   }))
 
@@ -93,8 +93,8 @@ export const FlipBook = forwardRef<FlipBookHandle, Props>(function FlipBook(
       minHeight={100}
       maxHeight={height}
       drawShadow
-      maxShadowOpacity={0.3}
-      flippingTime={calm ? 1 : 850}
+      maxShadowOpacity={0.5}
+      flippingTime={calm ? 1 : 1000}
       usePortrait
       startZIndex={0}
       autoSize

@@ -24,7 +24,7 @@ export function CareNote() {
 
   return (
     <aside className="rise mb-8 rounded-3xl border border-border bg-paper p-5 shadow-sm" aria-labelledby="care-heading" data-testid="care-note">
-      <h2 id="care-heading" className="font-hand text-2xl">
+      <h2 id="care-heading" className="font-heading text-2xl">
         Thinking of you 🌱
       </h2>
       <p className="mt-2 text-sm leading-relaxed">

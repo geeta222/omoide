@@ -46,7 +46,7 @@ export function SharePanel({
         {owner ? 'Share' : 'Shared with you'}
       </button>
       {open && (
-        <div className="rise absolute top-full right-0 z-40 mt-2 max-h-[80dvh] w-[min(94vw,24rem)] space-y-4 overflow-y-auto rounded-2xl border border-border bg-paper p-4 text-sm shadow-xl">
+        <div className="rise absolute top-full left-0 z-40 mt-2 max-h-[80dvh] w-[min(94vw,24rem)] space-y-4 overflow-y-auto rounded-2xl border border-border bg-paper p-4 text-sm shadow-xl">
           {owner ? (
             <>
               <InviteForm book={book} page={page} pageNumber={pageNumber} />

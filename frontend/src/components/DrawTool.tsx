@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { drawingUndo, INK_COLORS, INK_SIZES, type InkTool } from '../lib/ink'
+import { drawingUndo, INK_COLORS, INK_SIZES, undoDrawing, type InkTool } from '../lib/ink'
 import { peekPageDoc, subscribe } from '../lib/pageDocs'
 import { useBookUi } from '../store/bookUi'
 import { usePrefs } from '../store/prefs'
@@ -53,7 +53,7 @@ function useUndo(pageId: string | null) {
       um.off('stack-cleared', bump)
     }
   }, [um])
-  return um
+  return { um, doc }
 }
 
 /** The drawing palette, floating above the footer while a drawing tool is in hand. */
@@ -63,7 +63,7 @@ export function DrawPalette({ pageId }: { pageId: string | null }) {
   const color = usePrefs((s) => s.inkColor)
   const size = usePrefs((s) => s.inkSize)
   const setInk = usePrefs((s) => s.setInk)
-  const um = useUndo(pageId)
+  const { um, doc } = useUndo(pageId)
 
   // Esc: back to writing. Ctrl+Z / Ctrl+Shift+Z (or Ctrl+Y): undo / redo drawing and
   // stickers, whenever the cursor isn't in the writing (there it undoes writing).
@@ -77,7 +77,7 @@ export function DrawPalette({ pageId }: { pageId: string | null }) {
       else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault()
         if (e.shiftKey) um?.redo()
-        else um?.undo()
+        else if (doc) undoDrawing(doc)
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
         e.preventDefault()
         um?.redo()
@@ -158,7 +158,7 @@ export function DrawPalette({ pageId }: { pageId: string | null }) {
         ))}
       </div>
       <span className="h-6 w-px bg-border" aria-hidden />
-      <button className="btn btn-ghost px-2.5 py-1" onClick={() => um?.undo()} disabled={!um?.canUndo()} aria-label="Undo drawing" title="Undo (Ctrl+Z)">
+      <button className="btn btn-ghost px-2.5 py-1" onClick={() => doc && undoDrawing(doc)} disabled={!um?.canUndo()} aria-label="Undo drawing" title="Undo (Ctrl+Z)">
         ↶
       </button>
       <button className="btn btn-ghost px-2.5 py-1" onClick={() => um?.redo()} disabled={!um?.canRedo()} aria-label="Redo drawing" title="Redo (Ctrl+Shift+Z)">

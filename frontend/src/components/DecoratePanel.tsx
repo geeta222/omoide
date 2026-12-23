@@ -40,7 +40,7 @@ export function DecoratePanel({ book, up = false }: { book: Book; /** open upwar
         <div
           role="dialog"
           aria-label="Decorate"
-          className={`rise absolute z-40 w-[min(94vw,30rem)] ${up ? 'bottom-full left-1/2 mb-2 -translate-x-1/2' : 'top-full right-0 mt-2'} rounded-2xl border border-border bg-paper p-4 text-sm shadow-xl`}
+          className={`rise absolute z-40 w-[min(94vw,30rem)] ${up ? 'bottom-full left-1/2 mb-2 -translate-x-1/2' : 'top-full left-0 mt-2'} rounded-2xl border border-border bg-paper p-4 text-sm shadow-xl`}
         >
           {owner && (
             <div role="tablist" aria-label="Decorate" className="mb-3 flex gap-1 rounded-full bg-bg2 p-1">
