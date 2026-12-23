@@ -426,3 +426,7 @@ Pages turn with page-flip's curl animation (1 second, with a deeper shadow), and
 
 ### Opening and closing
 Opening: the cover swings open, then the pages **grow out of the cover's spot** on the screen to full size (0.7 s). Closing: the pages shrink back onto the cover (0.5 s) and it shuts. The header and toolbars slide away while closing. When there's no cover on screen (a direct link to a page), it uses the old zoom.
+
+### Fix: the cursor was lost when a friend came or went
+**Found by** the offline e2e test, which failed now and then. The book's size follows the space under the header, and a book with a new size rebuilds its pages. The "Aiko is here" bubble sat in the header's first row: when it came or went (a friend joined, or you went offline), the header could wrap to a different height, the book resized, the pages were rebuilt, and whatever you were typing went nowhere.
+**Fix:** the open book's header is always two rows (title and page toolbar; then Decorate, theme, Share, settings), and the "is here" bubble floats at the right end of the second row, outside the layout, so it never moves anything.

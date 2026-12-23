@@ -517,22 +517,25 @@ export function BookRoute() {
       className={`fixed inset-0 z-20 flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] ${backdrop.image ? 'has-backdrop' : ''}`}
     >
       <Backdrop image={backdrop.image} pixel={backdrop.pixel} />
-      <header className={`${phase === 'closing' ? 'bars-out' : 'bars-in'} relative z-30 flex flex-wrap items-center justify-between gap-2 px-3 py-1.5`}>
-        <div className="flex min-w-0 items-center gap-2">
-          <NavArrows />
-          <button className="btn btn-ghost" onClick={close}>
-            Close book
-          </button>
-          <h1 className="font-heading truncate text-2xl">{book.data.title}</h1>
-          {!owner && (
-            <span className="shrink-0 rounded-full bg-bg2 px-2 py-0.5 text-xs text-muted">
-              {activePage?.role === 'read' ? 'Read only' : `${book.data.owner_name ?? 'A friend'}’s diary`}
-            </span>
-          )}
-          <Presence people={here} />
+      {/* Two fixed rows, so the header's height never changes while you write: the book's size
+          follows it, and a resized book rebuilds its pages (and loses your cursor). */}
+      <header className={`${phase === 'closing' ? 'bars-out' : 'bars-in'} relative z-30 flex flex-col gap-1.5 px-3 py-1.5`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <NavArrows />
+            <button className="btn btn-ghost" onClick={close}>
+              Close book
+            </button>
+            <h1 className="font-heading truncate text-2xl">{book.data.title}</h1>
+            {!owner && (
+              <span className="shrink-0 rounded-full bg-bg2 px-2 py-0.5 text-xs text-muted">
+                {activePage?.role === 'read' ? 'Read only' : `${book.data.owner_name ?? 'A friend'}’s diary`}
+              </span>
+            )}
+          </div>
+          {activePage && activePage.role !== 'read' && <StylePanel bookId={bookId} page={activePage} />}
         </div>
-        {activePage && activePage.role !== 'read' && <StylePanel bookId={bookId} page={activePage} />}
-        <div className="flex items-center gap-2">
+        <div className="relative flex items-center gap-2">
           <DecoratePanel book={book.data} />
           {owner && <ThemeSwitch value={book.data.theme} onChange={(t) => updateBook.mutate({ theme: t })} />}
           <SharePanel
@@ -542,6 +545,10 @@ export function BookRoute() {
             onRemoved={() => setUpkeepRun((n) => n + 1)}
           />
           {owner && <DiarySettings book={book.data} />}
+          {/* Taken out of the flow: friends coming and going never move anything. */}
+          <div className="pointer-events-none absolute top-1/2 right-0 -translate-y-1/2">
+            <Presence people={here} />
+          </div>
         </div>
       </header>
 
