@@ -17,7 +17,8 @@ export function StylePanel({ bookId, page }: { bookId: string; page: Page | unde
   const setPreviewFont = useBookUi((s) => s.setPreviewFont)
   const previewFont = useBookUi((s) => s.previewFont)
   const [fontsOpen, setFontsOpen] = useState(false)
-  // With words picked on the page, the font menu can change just those words or the whole page.
+  // The font menu changes the picked words (or, with nothing picked, what you type next).
+  // The whole page only changes when you ask for it.
   const [target, setTarget] = useState<'words' | 'page'>('words')
   const menuRef = useRef<HTMLDivElement>(null)
   useEditorTick((s) => s.tick) // re-render as the selection changes
@@ -47,8 +48,9 @@ export function StylePanel({ bookId, page }: { bookId: string; page: Page | unde
   if (!page) return null
   const current = getFont(page.font)
   const editor = editorFor(page.id)
-  const picked = !!editor && editor.isEditable && !editor.state.selection.empty
-  const forWords = picked && target === 'words'
+  const writable = !!editor && editor.isEditable
+  const picked = writable && !editor.state.selection.empty
+  const forWords = writable && target === 'words'
   const wordsFont = forWords ? (cleanFont(editor.getAttributes('textStyle').fontFamily)?.id ?? null) : null
 
   const preview = (id: FontId | null) => {
@@ -71,6 +73,7 @@ export function StylePanel({ bookId, page }: { bookId: string; page: Page | unde
         key={f.id}
         role="option"
         aria-selected={on}
+        onMouseDown={(e) => e.preventDefault()} // keep the writing's cursor and selection
         className={`block w-full rounded-xl px-3 py-2 text-left transition-colors hover:bg-bg2 ${on ? 'bg-bg2' : ''}`}
         onPointerEnter={() => !forWords && preview(f.id)}
         onFocus={() => !forWords && preview(f.id)}
@@ -98,6 +101,7 @@ export function StylePanel({ bookId, page }: { bookId: string; page: Page | unde
           data-tip={`Font: ${current.label}`}
           aria-haspopup="listbox"
           aria-expanded={fontsOpen}
+          onMouseDown={(e) => e.preventDefault()}
           onClick={() => {
             FONTS.forEach((f) => void loadFont(f.id)) // load for the preview list only when opened
             setTarget('words')
@@ -113,7 +117,7 @@ export function StylePanel({ bookId, page }: { bookId: string; page: Page | unde
             className="tool-pop absolute top-full left-1/2 z-30 mt-2 max-h-[calc(100dvh-1.5rem)] w-72 -translate-x-1/2 overflow-y-auto rounded-2xl border border-border bg-paper p-2 shadow-xl"
             onPointerLeave={() => setPreviewFont(null)}
           >
-            {picked && (
+            {writable && (
               // Choosing what to change keeps the menu (and the tools) open.
               <div role="radiogroup" aria-label="Change the font of" className="mb-1 grid grid-cols-2 rounded-full bg-bg2 p-1 text-xs" data-keep-open>
                 {(['words', 'page'] as const).map((t) => (
@@ -126,7 +130,7 @@ export function StylePanel({ bookId, page }: { bookId: string; page: Page | unde
                     onClick={() => setTarget(t)}
                     className={`rounded-full py-1.5 font-semibold ${target === t ? 'bg-paper shadow' : 'text-muted'}`}
                   >
-                    {t === 'words' ? 'Selected words' : 'Whole page'}
+                    {t === 'page' ? 'Whole page' : picked ? 'Selected words' : 'What I type next'}
                   </button>
                 ))}
               </div>
@@ -135,6 +139,7 @@ export function StylePanel({ bookId, page }: { bookId: string; page: Page | unde
               <button
                 role="option"
                 aria-selected={!wordsFont}
+                onMouseDown={(e) => e.preventDefault()}
                 className={`block w-full rounded-xl px-3 py-2 text-left text-sm transition-colors hover:bg-bg2 ${!wordsFont ? 'bg-bg2' : ''}`}
                 onClick={() => pickWordsFont(null)}
               >
@@ -146,7 +151,7 @@ export function StylePanel({ bookId, page }: { bookId: string; page: Page | unde
             <p className="px-3 pt-2 text-[0.65rem] font-semibold tracking-wide text-muted uppercase">Formal</p>
             {FONTS.filter((f) => f.kind === 'formal').map(option)}
             <p className="px-3 pt-1 pb-0.5 text-[0.7rem] text-muted">
-              {forWords ? 'Changes only the words you picked' : previewFont ? 'Previewing on your page' : 'Hover to preview on your page'}
+              {forWords ? (picked ? 'Changes only the words you picked' : 'Select words first to change just those') : previewFont ? 'Previewing on your page' : 'Hover to preview on your page'}
             </p>
           </div>
         )}

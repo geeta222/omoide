@@ -28,6 +28,30 @@ export function AppShell({ children }: { children: ReactNode }) {
     })
   }, [settings])
 
+  // The part of the screen the on-screen keyboard leaves free, for menus on phones (index.css).
+  useEffect(() => {
+    const vv = window.visualViewport
+    if (!vv) return
+    const root = document.documentElement.style
+    const clear = () => {
+      root.removeProperty('--vv-top')
+      root.removeProperty('--vv-height')
+    }
+    const measure = () => {
+      if (vv.scale > 1.05) return clear() // zoomed in by hand, not a keyboard
+      root.setProperty('--vv-top', `${vv.offsetTop}px`)
+      root.setProperty('--vv-height', `${vv.height}px`)
+    }
+    measure()
+    vv.addEventListener('resize', measure)
+    vv.addEventListener('scroll', measure)
+    return () => {
+      vv.removeEventListener('resize', measure)
+      vv.removeEventListener('scroll', measure)
+      clear()
+    }
+  }, [])
+
   // Mood & smart search: start the models and read pages as you write, once switched on.
   // Switching it off stops the models and forgets everything it read on this device.
   const aiOn = usePrefs((s) => s.aiOn)

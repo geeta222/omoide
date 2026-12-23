@@ -116,7 +116,7 @@ export function SettingsMenu() {
         Settings
       </button>
       {open && (
-        <div className="rise absolute top-full right-0 z-40 border border-border bg-paper mt-2 w-[min(88vw,20rem)] rounded-2xl p-2 text-sm shadow-xl">
+        <div className="rise absolute top-full right-0 z-40 border border-border bg-paper mt-2 max-h-[calc(100dvh-5rem-env(safe-area-inset-top))] w-[min(88vw,20rem)] overflow-y-auto rounded-2xl p-2 text-sm shadow-xl">
           {me.data && (
             <p className="truncate px-2 pt-1 pb-2 text-xs text-muted">
               Signed in as <span className="font-semibold text-ink">{me.data.display_name || me.data.email}</span>

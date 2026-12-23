@@ -63,6 +63,7 @@ export function ToolBlind({ children }: { children: ReactNode }) {
         data-tip-side="left"
         aria-expanded={open}
         aria-controls="book-tools"
+        onMouseDown={(e) => e.preventDefault()} // keep the writing's cursor and selection
         onPointerDown={onCordDown}
         onPointerMove={onCordMove}
         onPointerUp={onCordUp}

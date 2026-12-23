@@ -637,7 +637,7 @@ export function BookRoute() {
           <UnlockForm bookId={bookId} onUnlocked={open} />
         )}
 
-        <div className="glass flex flex-wrap items-center justify-center gap-1 rounded-2xl p-1">
+        <div className="cover-tools glass flex flex-wrap items-center justify-center gap-1 rounded-2xl p-1">
           <button
             className="icon-tool"
             onClick={() => navigate("/")}
