@@ -1,9 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
 import { fileURLToPath } from 'node:url'
 
-/** Pull the tools cord, unless the tools are already down (they roll up after each pick). */
+/** Pull the tools cord, unless the tools are already down (they stay down until the cord is tapped). */
 async function pullTools(page: Page) {
-  await page.waitForTimeout(250) // let a roll-up from the last pick finish
+  await page.waitForTimeout(250) // let the blind settle
   const cord = page.getByRole('button', { name: 'Tools' })
   if ((await cord.getAttribute('aria-expanded')) !== 'true') await cord.click()
   await expect(cord).toHaveAttribute('aria-expanded', 'true')
@@ -80,9 +80,7 @@ test('pick a cover, paper and background for your writing space', async ({ page 
   await page.getByRole('radio', { name: 'Sakura frame paper' }).click()
   await expect(page.locator('.diary-page .paper.paper-sakura-frame')).toHaveCount(1)
   await shot(page, 'papers')
-  // Picking a paper puts the tools away; open them again to use it everywhere.
-  await pullTools(page)
-  await page.getByRole('button', { name: /^Paper style/ }).click()
+  // The paper menu stays open after a pick, so it can go on every page straight away.
   await page.getByRole('button', { name: 'Use on every page' }).click()
   await expect(page.locator('.diary-page .paper.paper-sakura-frame')).toHaveCount(2)
   await page.keyboard.press('Escape')

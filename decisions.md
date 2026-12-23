@@ -408,7 +408,7 @@ Two offline problems turned up and were fixed:
 The open book now fills up to 98.5% of the space left under the toolbars (was a fixed page shape with margins). The page shape adapts between 0.78 and 0.96 width:height to the window. On a 1400×900 window each page grew from 583×712 to 676×704 px.
 
 ### Turning pages like paper
-Pages turn with page-flip's curl animation (1 second, with a deeper shadow), and always from the bottom corner, like a thumb. Each outer bottom corner of the open book shows a small **curled corner**: hover lifts it a little more, clicking turns the page. Calm mode, and the OS "reduce motion" setting, still turn pages instantly.
+Pages turn with page-flip's curl animation (1.4 seconds since feedback round 6, with a deeper shadow), and always from the bottom corner, like a thumb. Each outer bottom corner of the open book shows a small **curled corner**: hover lifts it a little more, clicking turns the page. Calm mode, and the OS "reduce motion" setting, still turn pages instantly.
 
 ### Tearing out a page, and the other side of the sheet
 **What:** the dustbin asks which page, then, for a page that has a back, "**Tear out both sides?**": the whole sheet (both pages), only this page, or keep it. Page 1 and the last page are glued to the covers, so they're single sides. The page then **rips from the spine** (top first, with a ragged edge, a thin strip staying behind for a moment) and falls into the bin.
@@ -467,3 +467,26 @@ Opening: the cover swings open, then the pages **grow out of the cover's spot** 
 
 **What:** Inside a diary (cover or open book), the theme's falling petals or leaves now fall over the background picture and behind the book. Calm mode still turns them off.
 **Why it broke:** The petals were drawn on one canvas behind the whole app. Inside a diary the background picture sits in the app's own layer, above that canvas, so it covered them. Now the diary draws its own petal canvas between its background and the book (`ThemeParticles`), and the app-wide one turns off on diary pages, so there is never more than one.
+
+### Formal fonts and a text background
+
+**What:** The font menu now has **Formal** fonts next to the handwriting ones: **Times New Roman** (built into Windows and macOS; elsewhere a look-alike such as Tinos or Liberation Serif) and **Newsreader** (the app's heading serif). With words selected, the menu asks **Selected words** or **Whole page**; "Same as the page" puts picked words back. A new **Text background** tool puts any colour you choose behind the picked words, or removes it. As with the other colour menus, there is one fixed choice (none) and a chooser for any colour.
+**How:** The words' font and background ride on the same `textStyle` mark as colour and size, so they sync live and are encrypted with the page. Only our own font ids and a plain `#rrggbb` ever reach a style attribute, because a friend's browser could send anything. Each font has its own size for the ruled lines, so words in another font are scaled by `their size ÷ the page font's` (the page sets `--page-scale`). Times on a Caveat page then sits the same height as the handwriting. The server's list of page fonts gained `times` and `newsreader`.
+
+## Feedback round 6: the blind stays down, and softer page turns
+
+### The tools blind only moves when you tap its cord
+**What:** The blind no longer rolls up by itself after a pick, a page tap or a save. It stays down until you tap or pull the cord. Menus inside it (colours, fonts, paper) stay open after a pick too, so trying colours one after another is smooth. Tapping the cord to put the blind away also closes any menu left open inside.
+**Why:** Rolling up after every pick made choosing colours jumpy: each try meant pulling the cord again.
+**Trade-off:** While the blind is down, it covers the right edge of the book, including the Next arrow. Tap the cord to put it away.
+
+### A page turn like a hand turning paper
+**What:** In two-page view the page now turns over 1.4 s. The bottom outer corner lifts slowly, travels across in a soft arc (quicker over the middle) and settles onto the other side, under a deeper shadow (0.65).
+**How:** page-flip's own turn moves the corner in a straight line at a constant speed, which looks mechanical. `turnByHand` (`FlipBook.tsx`) drives the library's "user folds the corner" path frame by frame on an ease-in-out curve, then lets the library lay the page down. One-page view (phones) keeps the library's own turn, with the same slower time and deeper shadow. Calm mode still turns instantly.
+**Fix found on the way:** On phones, "Previous" never turned the page. page-flip starts that turn at a point outside the page in one-page view, and `disableFlipByClick` silently cancelled it. That setting only matters when the library listens for clicks itself, and ours doesn't (mouse events are off), so it is now off.
+
+## Perfect shapes when drawing
+
+**What:** When you lift the pen, a stroke that is clearly a shape turns into a clean version of it. A wobbly line becomes straight, and it is levelled if it is nearly flat or nearly upright. A rough box becomes a perfect rectangle, or a square if its sides are almost equal. Triangles and other shapes with up to five corners get straight sides. Round loops become a circle or an oval. Snapping is always on.
+**Not snapped:** Anything smaller than 6% of the page width, so handwriting such as an "a" or an "o" stays as written. Open curves, zig-zags and scribbles don't snap either. Letters and arrows are left for later.
+**How:** `perfectShape` (`src/lib/shapes.ts`) looks at the stroke in page widths. It tries a circle or oval first for closed strokes, then a polygon, and a straight line for open ones. A guess must fit every point closely, or the stroke is kept exactly as drawn. The clean shape is stored as an ordinary stroke, so it syncs, is encrypted, can be undone and can be erased like any other.

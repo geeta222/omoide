@@ -1,8 +1,8 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test'
 
-/** Pull the tools cord, unless the tools are already down (they roll up after each pick). */
+/** Pull the tools cord, unless the tools are already down (they stay down until the cord is tapped). */
 async function pullTools(page: Page) {
-  await page.waitForTimeout(250) // let a roll-up from the last pick finish
+  await page.waitForTimeout(250) // let the blind settle
   const cord = page.getByRole('button', { name: 'Tools' })
   if ((await cord.getAttribute('aria-expanded')) !== 'true') await cord.click()
   await expect(cord).toHaveAttribute('aria-expanded', 'true')
@@ -214,7 +214,8 @@ test('the laser pen draws a fading line that friends see live, in the colour pic
   await pullTools(aiko.page)
   await aiko.page.getByRole('button', { name: 'Laser colour' }).click()
   await aiko.page.getByLabel('Pick any laser colour').fill('#30d158')
-  await expect(aiko.page.getByRole('button', { name: 'Laser pen', pressed: true, includeHidden: true })).toHaveCount(1) // the tools rolled up after the pick
+  await aiko.page.keyboard.press('Escape') // close the colours (the tools stay down until the cord is tapped)
+  await expect(aiko.page.getByRole('button', { name: 'Laser pen', pressed: true, includeHidden: true })).toHaveCount(1)
 
   const layer = aiko.page.getByTestId('laser-layer').first()
   const box = (await layer.boundingBox())!

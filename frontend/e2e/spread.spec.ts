@@ -1,19 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 
-/** Pull the tools cord, unless the tools are already down (they roll up after each pick). */
+/** Pull the tools cord, unless the tools are already down (they stay down until the cord is tapped). */
 async function pullTools(page: Page) {
-  await page.waitForTimeout(250); // let a roll-up from the last pick finish
+  await page.waitForTimeout(250); // let the blind settle
   const cord = page.getByRole("button", { name: "Tools" });
   if ((await cord.getAttribute("aria-expanded")) !== "true") await cord.click();
   await expect(cord).toHaveAttribute("aria-expanded", "true");
-}
-
-/** Wait until the tools have rolled back up after a pick (as a person would, before typing on). */
-async function toolsAway(page: Page) {
-  await expect(page.getByRole("button", { name: "Tools" })).toHaveAttribute(
-    "aria-expanded",
-    "false",
-  );
 }
 
 /**
@@ -97,14 +89,12 @@ test("the open book works as one surface", async ({ page }) => {
     text.locator('span[style*="color"]').filter({ hasText: "Today" }),
   ).toHaveCount(0); // only the picked words
   // The colour chooser had the focus: click back into the writing, then go to its end.
-  await toolsAway(page);
   await text.locator("p").first().click();
   await page.keyboard.press("End");
   await pullTools(page);
   await page.getByRole("button", { name: /^Italic/ }).click();
   await pullTools(page);
   await page.getByRole("button", { name: /^Underline/ }).click();
-  await toolsAway(page);
   await page.keyboard.type(" It rained.");
   await expect(text.locator("em u, u em").first()).toContainText("It rained");
 

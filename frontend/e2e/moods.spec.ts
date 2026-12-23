@@ -1,8 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
-/** Pull the tools cord, unless the tools are already down (they roll up after each pick). */
+/** Pull the tools cord, unless the tools are already down (they stay down until the cord is tapped). */
 async function pullTools(page: Page) {
-  await page.waitForTimeout(250); // let a roll-up from the last pick finish
+  await page.waitForTimeout(250); // let the blind settle
   const cord = page.getByRole("button", { name: "Tools" });
   if ((await cord.getAttribute("aria-expanded")) !== "true") await cord.click();
   await expect(cord).toHaveAttribute("aria-expanded", "true");

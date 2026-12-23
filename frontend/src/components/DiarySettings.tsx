@@ -2,13 +2,11 @@ import { Settings } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { Book } from '../lib/api'
 import { useSetLock, useUpdateBook } from '../lib/hooks'
-import { useRollUp } from './ToolBlind'
 
 /** Name your diary, and set / change / remove its lock code. */
 export function DiarySettings({ book }: { book: Book }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
-  const rollUp = useRollUp()
 
   useEffect(() => {
     if (!open) return
@@ -22,12 +20,8 @@ export function DiarySettings({ book }: { book: Book }) {
     }
   }, [open])
 
-  // After a save, show "Saved." for a moment, then put everything away.
-  const done = () =>
-    setTimeout(() => {
-      setOpen(false)
-      rollUp?.()
-    }, 1400)
+  // After a save, show "Saved." for a moment, then close this window (the tools stay down).
+  const done = () => setTimeout(() => setOpen(false), 1400)
 
   return (
     <div className="relative" ref={ref}>

@@ -5,7 +5,7 @@ import { useLocks } from '../store/locks'
 export const API_BASE: string = import.meta.env.VITE_API_URL ?? ''
 
 export type ThemeId = 'sakura' | 'autumn'
-export type FontId = 'caveat' | 'dancing-script' | 'homemade-apple' | 'indie-flower'
+export type FontId = 'caveat' | 'dancing-script' | 'homemade-apple' | 'indie-flower' | 'times' | 'newsreader'
 export type InkColor = 'black' | 'blue' | 'brown' | 'pink'
 export type PaperStyle = 'lined' | 'plain' | 'dotted' | 'grid' | 'handmade' | 'kraft' | 'sakura-frame' | 'scrapbook'
 export type CoverId =

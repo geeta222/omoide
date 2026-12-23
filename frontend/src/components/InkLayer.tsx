@@ -15,6 +15,7 @@ import {
   strokePath,
   type Stroke,
 } from '../lib/ink'
+import { perfectShape } from '../lib/shapes'
 import { getLocalUser, peekPageDoc } from '../lib/pageDocs'
 import { foldBetween, spotAt } from '../lib/spread'
 import { useBookUi } from '../store/bookUi'
@@ -113,11 +114,18 @@ export function InkLayer({ doc, pageId, canEdit }: { doc: Y.Doc; pageId: string;
   }
 
   const finish = () => {
-    const pts = points.current
+    const drawn = points.current
     points.current = null
     swiped.current.clear()
-    if (!pts) return
+    if (!drawn) return
     useBookUi.setState({ liveInk: null })
+    // A line, rectangle, triangle, circle or oval becomes a perfect one; anything else stays as drawn.
+    // Pen points are screen pixels: shapes are judged in page widths, so the same shape snaps
+    // the same way however big the book is shown. (Before the split at the fold, so a shape
+    // drawn across both pages is still one shape.)
+    const pagePx = svgRef.current?.getBoundingClientRect().width || 0
+    const perfect = pagePx ? perfectShape(drawn.map(([x, y, p]) => [x / pagePx, y / pagePx, p])) : null
+    const pts = perfect ? perfect.map(([x, y, p]) => [x * pagePx, y * pagePx, p]) : drawn
     const docs: Y.Doc[] = []
     for (const part of splitAtFold(pageId, pts)) {
       const target = writableDoc(part.pageId, pageId, doc)
@@ -127,7 +135,7 @@ export function InkLayer({ doc, pageId, canEdit }: { doc: Y.Doc; pageId: string;
         useBookUi.getState().showNotice(part.pageId, 'This page has all the drawing it can hold')
         continue
       }
-      const stroke = makeStroke(part.points, color, width, marker, getLocalUser()?.id ?? '')
+      const stroke = makeStroke(part.points, color, width, marker, getLocalUser()?.id ?? '', !!perfect)
       if (!stroke) continue
       newUndoStep(target)
       target.transact(() => ink.set(newId(), stroke), LOCAL_INK)

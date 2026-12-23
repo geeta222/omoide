@@ -7,6 +7,7 @@
  * shade in night mode), a plain #rrggbb, and a few fixed sizes.
  */
 import { Extension } from '@tiptap/core'
+import { FONTS, fontScale, fontStack, loadFont, type FontDef } from './fonts'
 
 export const TEXT_COLORS = [
   { id: 'ink', label: 'Page ink', day: '', night: '' }, // no colour: the page's own ink
@@ -43,6 +44,25 @@ export function cleanSize(v: unknown): string | null {
 
 export const colorValue = (id: string) => `var(--ink-${id})`
 
+/** One of our own fonts, by id, or null. */
+export function cleanFont(v: unknown): FontDef | null {
+  return typeof v === 'string' ? (FONTS.find((f) => f.id === v.trim()) ?? null) : null
+}
+
+const RGB = /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*(?:,\s*1(?:\.0+)?\s*)?\)$/i
+
+/** A background colour that's safe to put in a style attribute (always #rrggbb), or null. */
+export function cleanBackground(v: unknown): string | null {
+  if (typeof v !== 'string') return null
+  const s = v.trim().toLowerCase()
+  if (HEX.test(s)) return s
+  const m = RGB.exec(s) // pasted text: browsers report colours as rgb(...)
+  if (!m) return null
+  const parts = m.slice(1, 4).map(Number)
+  if (parts.some((n) => n > 255)) return null
+  return '#' + parts.map((n) => n.toString(16).padStart(2, '0')).join('')
+}
+
 /** One size step bigger (+1) or smaller (-1) than `size`. */
 export function stepSize(size: string | null | undefined, by: 1 | -1): string {
   const i = TEXT_SIZES.indexOf((cleanSize(size) ?? DEFAULT_SIZE) as (typeof TEXT_SIZES)[number])
@@ -54,11 +74,15 @@ declare module '@tiptap/core' {
     letterStyle: {
       setTextColor: (color: string | null) => ReturnType
       setTextSize: (size: string | null) => ReturnType
+      /** A font for the picked words; null = the page's own font. */
+      setLetterFont: (font: string | null) => ReturnType
+      /** A background colour behind the picked words; null = none. */
+      setTextBackground: (color: string | null) => ReturnType
     }
   }
 }
 
-/** The `color` and `fontSize` attributes on textStyle, checked both ways. */
+/** The `color`, `fontSize`, `fontFamily` and `backgroundColor` attributes on textStyle, checked both ways. */
 export const LetterStyle = Extension.create({
   name: 'letterStyle',
   addGlobalAttributes() {
@@ -76,10 +100,32 @@ export const LetterStyle = Extension.create({
           },
           fontSize: {
             default: null,
-            parseHTML: (el) => cleanSize(el.style.fontSize),
+            parseHTML: (el) => cleanSize(el.dataset.size ?? el.style.fontSize),
+            // Also sizes words in another font: Times on a Caveat page is scaled by Times's own
+            // size ÷ the page font's, so both sit the same height on the ruled lines.
             renderHTML: (attrs) => {
               const s = cleanSize(attrs.fontSize)
-              return s ? { style: `font-size: ${s}`, 'data-size': s } : {}
+              const f = cleanFont(attrs.fontFamily)
+              const size = f ? `calc(${s ?? '1em'} * ${fontScale(f)} / var(--page-scale, ${fontScale(f)}))` : s
+              return size ? { style: `font-size: ${size}`, ...(s ? { 'data-size': s } : {}) } : {}
+            },
+          },
+          fontFamily: {
+            default: null,
+            parseHTML: (el) => cleanFont(el.dataset.font)?.id ?? null,
+            renderHTML: (attrs) => {
+              const f = cleanFont(attrs.fontFamily)
+              if (!f) return {}
+              void loadFont(f.id) // a friend may use a font this browser hasn't loaded yet
+              return { style: `font-family: ${fontStack(f)}`, 'data-font': f.id }
+            },
+          },
+          backgroundColor: {
+            default: null,
+            parseHTML: (el) => cleanBackground(el.style.backgroundColor),
+            renderHTML: (attrs) => {
+              const c = cleanBackground(attrs.backgroundColor)
+              return c ? { style: `background-color: ${c}`, 'data-bg': '' } : {}
             },
           },
         },
@@ -106,6 +152,20 @@ export const LetterStyle = Extension.create({
         ({ chain }) =>
           chain()
             .setMark('textStyle', { fontSize: size === DEFAULT_SIZE ? null : cleanSize(size) })
+            .removeEmptyTextStyle()
+            .run(),
+      setLetterFont:
+        (font) =>
+        ({ chain }) =>
+          chain()
+            .setMark('textStyle', { fontFamily: cleanFont(font)?.id ?? null })
+            .removeEmptyTextStyle()
+            .run(),
+      setTextBackground:
+        (color) =>
+        ({ chain }) =>
+          chain()
+            .setMark('textStyle', { backgroundColor: cleanBackground(color) })
             .removeEmptyTextStyle()
             .run(),
     }

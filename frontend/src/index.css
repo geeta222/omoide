@@ -1246,3 +1246,10 @@ body {
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
   pointer-events: none;
 }
+
+/* A background colour behind picked words: soft corners, and it wraps cleanly onto the next line. */
+.diary-text span[data-bg] {
+  border-radius: 0.2em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}

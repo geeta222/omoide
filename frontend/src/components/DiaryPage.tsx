@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useState, type CSSProperties } from 'react'
-import { FONT_FALLBACK, getFont, inkHex, loadFont } from '../lib/fonts'
+import { fontScale, fontStack, getFont, inkHex, loadFont } from '../lib/fonts'
 import { usePage, usePageDoc } from '../lib/hooks'
 import { colorFor } from '../lib/pageDocs'
 import { useBookUi } from '../store/bookUi'
@@ -32,8 +32,9 @@ export const DiaryPage = forwardRef<HTMLDivElement, Props>(function DiaryPage({ 
   }, [font.id])
 
   const style = {
-    '--page-font': `${font.family}, ${FONT_FALLBACK}`,
+    '--page-font': fontStack(font),
     '--page-size': font.size,
+    '--page-scale': fontScale(font), // words in another font are scaled by theirs ÷ this
     '--page-ink': inkHex(page?.ink_color ?? 'black', night),
   } as CSSProperties
 

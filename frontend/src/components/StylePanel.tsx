@@ -1,7 +1,9 @@
 import { Type } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { FontId, Page } from '../lib/api'
-import { FONT_FALLBACK, FONTS, getFont, inkHex, loadFont } from '../lib/fonts'
+import { FONTS, fontStack, getFont, inkHex, loadFont, type FontDef } from '../lib/fonts'
+import { editorFor, useEditorTick } from '../lib/editors'
+import { cleanFont } from '../lib/textStyle'
 import { useUpdatePage } from '../lib/hooks'
 import { useBookUi } from '../store/bookUi'
 import { usePrefs } from '../store/prefs'
@@ -15,7 +17,10 @@ export function StylePanel({ bookId, page }: { bookId: string; page: Page | unde
   const setPreviewFont = useBookUi((s) => s.setPreviewFont)
   const previewFont = useBookUi((s) => s.previewFont)
   const [fontsOpen, setFontsOpen] = useState(false)
+  // With words picked on the page, the font menu can change just those words or the whole page.
+  const [target, setTarget] = useState<'words' | 'page'>('words')
   const menuRef = useRef<HTMLDivElement>(null)
+  useEditorTick((s) => s.tick) // re-render as the selection changes
 
   useEffect(() => {
     if (!fontsOpen) return
@@ -41,6 +46,10 @@ export function StylePanel({ bookId, page }: { bookId: string; page: Page | unde
 
   if (!page) return null
   const current = getFont(page.font)
+  const editor = editorFor(page.id)
+  const picked = !!editor && editor.isEditable && !editor.state.selection.empty
+  const forWords = picked && target === 'words'
+  const wordsFont = forWords ? (cleanFont(editor.getAttributes('textStyle').fontFamily)?.id ?? null) : null
 
   const preview = (id: FontId | null) => {
     if (id) void loadFont(id)
@@ -50,6 +59,32 @@ export function StylePanel({ bookId, page }: { bookId: string; page: Page | unde
     update.mutate({ id: page.id, font: id })
     setPreviewFont(null)
     setFontsOpen(false)
+  }
+  const pickWordsFont = (id: FontId | null) => {
+    editor?.chain().focus().setLetterFont(id).run()
+    setFontsOpen(false)
+  }
+  const option = (f: FontDef) => {
+    const on = forWords ? wordsFont === f.id : f.id === page.font
+    return (
+      <button
+        key={f.id}
+        role="option"
+        aria-selected={on}
+        className={`block w-full rounded-xl px-3 py-2 text-left transition-colors hover:bg-bg2 ${on ? 'bg-bg2' : ''}`}
+        onPointerEnter={() => !forWords && preview(f.id)}
+        onFocus={() => !forWords && preview(f.id)}
+        onClick={() => (forWords ? pickWordsFont(f.id) : pickFont(f.id))}
+      >
+        <span className="block text-[0.7rem] font-semibold tracking-wide text-muted uppercase">{f.label}</span>
+        <span
+          className="block truncate"
+          style={{ fontFamily: fontStack(f), fontSize: `calc(${f.size} * 0.85)`, color: inkHex(page.ink_color, night) }}
+        >
+          {f.kind === 'formal' ? 'Dear Sir or Madam,' : 'Dear diary, today was lovely'}
+        </span>
+      </button>
+    )
   }
 
   return (
@@ -65,6 +100,7 @@ export function StylePanel({ bookId, page }: { bookId: string; page: Page | unde
           aria-expanded={fontsOpen}
           onClick={() => {
             FONTS.forEach((f) => void loadFont(f.id)) // load for the preview list only when opened
+            setTarget('words')
             setFontsOpen((o) => !o)
           }}
         >
@@ -73,37 +109,44 @@ export function StylePanel({ bookId, page }: { bookId: string; page: Page | unde
         {fontsOpen && (
           <div
             role="listbox"
-            aria-label="Handwriting font"
-            className="tool-pop absolute top-full left-1/2 z-30 border border-border bg-paper mt-2 w-72 -translate-x-1/2 rounded-2xl p-2 shadow-xl"
+            aria-label="Font"
+            className="tool-pop absolute top-full left-1/2 z-30 mt-2 max-h-[calc(100dvh-1.5rem)] w-72 -translate-x-1/2 overflow-y-auto rounded-2xl border border-border bg-paper p-2 shadow-xl"
             onPointerLeave={() => setPreviewFont(null)}
           >
-            {FONTS.map((f) => (
+            {picked && (
+              // Choosing what to change keeps the menu (and the tools) open.
+              <div role="radiogroup" aria-label="Change the font of" className="mb-1 grid grid-cols-2 rounded-full bg-bg2 p-1 text-xs" data-keep-open>
+                {(['words', 'page'] as const).map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    role="radio"
+                    aria-checked={target === t}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => setTarget(t)}
+                    className={`rounded-full py-1.5 font-semibold ${target === t ? 'bg-paper shadow' : 'text-muted'}`}
+                  >
+                    {t === 'words' ? 'Selected words' : 'Whole page'}
+                  </button>
+                ))}
+              </div>
+            )}
+            {forWords && (
               <button
-                key={f.id}
                 role="option"
-                aria-selected={f.id === page.font}
-                className={`block w-full rounded-xl px-3 py-2 text-left transition-colors hover:bg-bg2 ${
-                  f.id === page.font ? 'bg-bg2' : ''
-                }`}
-                onPointerEnter={() => preview(f.id)}
-                onFocus={() => preview(f.id)}
-                onClick={() => pickFont(f.id)}
+                aria-selected={!wordsFont}
+                className={`block w-full rounded-xl px-3 py-2 text-left text-sm transition-colors hover:bg-bg2 ${!wordsFont ? 'bg-bg2' : ''}`}
+                onClick={() => pickWordsFont(null)}
               >
-                <span className="block text-[0.7rem] font-semibold tracking-wide text-muted uppercase">{f.label}</span>
-                <span
-                  className="block truncate"
-                  style={{
-                    fontFamily: `${f.family}, ${FONT_FALLBACK}`,
-                    fontSize: `calc(${f.size} * 0.85)`,
-                    color: inkHex(page.ink_color, night),
-                  }}
-                >
-                  Dear diary, today was lovely
-                </span>
+                Same as the page ({current.label})
               </button>
-            ))}
+            )}
+            <p className="px-3 pt-1 text-[0.65rem] font-semibold tracking-wide text-muted uppercase">Handwriting</p>
+            {FONTS.filter((f) => f.kind === 'hand').map(option)}
+            <p className="px-3 pt-2 text-[0.65rem] font-semibold tracking-wide text-muted uppercase">Formal</p>
+            {FONTS.filter((f) => f.kind === 'formal').map(option)}
             <p className="px-3 pt-1 pb-0.5 text-[0.7rem] text-muted">
-              {previewFont ? 'Previewing on your page' : 'Hover to preview on your page'}
+              {forWords ? 'Changes only the words you picked' : previewFont ? 'Previewing on your page' : 'Hover to preview on your page'}
             </p>
           </div>
         )}

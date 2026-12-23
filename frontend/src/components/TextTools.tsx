@@ -1,7 +1,7 @@
-import { AArrowDown, AArrowUp, Bold, Italic, Underline } from 'lucide-react'
+import { AArrowDown, AArrowUp, Bold, Italic, PaintBucket, Underline } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { editorFor, useEditorTick } from '../lib/editors'
-import { cleanColor, colorValue, DEFAULT_SIZE, stepSize, TEXT_COLORS, TEXT_SIZES } from '../lib/textStyle'
+import { cleanBackground, cleanColor, colorValue, DEFAULT_SIZE, stepSize, TEXT_COLORS, TEXT_SIZES } from '../lib/textStyle'
 import { usePrefs } from '../store/prefs'
 
 /**
@@ -119,6 +119,76 @@ export function TextTools({ pageId }: { pageId: string }) {
           </div>
         )}
       </div>
+      <BackgroundTool editor={editor} ready={ready} />
+    </div>
+  )
+}
+
+/** A background colour behind the picked words: none, or any colour you choose. */
+function BackgroundTool({ editor, ready }: { editor: ReturnType<typeof editorFor>; ready: boolean }) {
+  const [open, setOpen] = useState(false)
+  const boxRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const away = (e: PointerEvent) => !boxRef.current?.contains(e.target as Node) && setOpen(false)
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('pointerdown', away)
+    document.addEventListener('keydown', esc)
+    return () => {
+      document.removeEventListener('pointerdown', away)
+      document.removeEventListener('keydown', esc)
+    }
+  }, [open])
+  const bg = cleanBackground(editor?.getAttributes('textStyle').backgroundColor)
+
+  return (
+    <div className="relative" ref={boxRef}>
+      <Tool label="Text background" on={open} disabled={!ready} onClick={() => setOpen((o) => !o)} expanded={open}>
+        <span className="flex flex-col items-center leading-none">
+          <PaintBucket size={16} aria-hidden />
+          <span
+            className="mt-0.5 h-1 w-4 rounded-full border border-border"
+            style={{ background: bg ?? 'transparent' }}
+          />
+        </span>
+      </Tool>
+      {open && editor && (
+        <div
+          role="dialog"
+          aria-label="Text background"
+          className="tool-pop rise absolute top-full left-1/2 z-40 mt-2 w-max -translate-x-1/2 rounded-2xl border border-border bg-paper p-3 shadow-xl"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <button
+              type="button"
+              aria-pressed={!bg}
+              aria-label="No background"
+              title="No background"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                editor.chain().focus().setTextBackground(null).run()
+                setOpen(false)
+              }}
+              className={`grid h-8 w-8 place-items-center rounded-full border-2 transition-transform hover:scale-110 ${!bg ? 'border-accent' : 'border-transparent'}`}
+            >
+              {/* An empty swatch with a slash: no colour behind the words. */}
+              <span className="relative h-6 w-6 overflow-hidden rounded-full border border-border bg-paper">
+                <span className="absolute top-1/2 left-[-20%] h-0.5 w-[140%] -rotate-45 bg-accent" />
+              </span>
+            </button>
+            <label className="flex items-center gap-2 text-xs text-muted">
+              Any colour
+              <input
+                type="color"
+                aria-label="Pick a background colour"
+                className={`h-8 w-12 cursor-pointer rounded border-2 bg-transparent ${bg ? 'border-accent' : 'border-border'}`}
+                value={bg ?? '#fff3a3'}
+                onChange={(e) => editor.chain().focus().setTextBackground(e.target.value).run()}
+              />
+            </label>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

@@ -134,11 +134,14 @@ export function simplify(points: number[][], tolerance: number): number[][] {
   return points.filter((_, i) => keep[i])
 }
 
-/** Turn raw pointer points (in page widths) into a stroke ready to store. */
-export function makeStroke(points: number[][], color: string, size: number, marker: boolean, by: string): Stroke | null {
+/**
+ * Turn raw pointer points (in page widths) into a stroke ready to store. `exact` keeps every
+ * point (a perfect shape: thinning would round its corners).
+ */
+export function makeStroke(points: number[][], color: string, size: number, marker: boolean, by: string, exact = false): Stroke | null {
   if (!points.length) return null
   // Tolerance: a fraction of the line's own width, so thin lines stay detailed.
-  const kept = simplify(points, (size / UNIT) * 0.12).slice(0, MAX_POINTS)
+  const kept = (exact ? points : simplify(points, (size / UNIT) * 0.12)).slice(0, MAX_POINTS)
   const p: number[] = []
   for (const [x, y, pr] of kept) p.push(Math.round(x * UNIT), Math.round(y * UNIT), Math.round((pr ?? 0.5) * 100))
   return { c: color, w: size, ...(marker ? { m: 1 as const } : {}), p, by }

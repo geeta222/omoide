@@ -5,7 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 ThemeId = Literal["sakura", "autumn"]
-FontId = Literal["caveat", "dancing-script", "homemade-apple", "indie-flower"]
+FontId = Literal["caveat", "dancing-script", "homemade-apple", "indie-flower", "times", "newsreader"]
 InkColor = Literal["black", "blue", "brown", "pink"]
 PaperStyle = Literal["lined", "plain", "dotted", "grid", "handmade", "kraft", "sakura-frame", "scrapbook"]
 # The diary cover. "theme" = drawn in the diary theme's colours; the rest are pictures or fabrics.

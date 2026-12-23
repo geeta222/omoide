@@ -19,12 +19,78 @@ interface Props {
   onOrientation: (o: 'portrait' | 'landscape') => void
 }
 
+interface Point {
+  x: number
+  y: number
+}
+
 interface PageFlipApi {
   flipNext: (corner?: 'top' | 'bottom') => void
   flipPrev: (corner?: 'top' | 'bottom') => void
   turnToNextPage: () => void
   turnToPrevPage: () => void
   getUI?: () => { onResize?: () => void } | undefined
+  // The parts used to turn a page by hand (see turnByHand).
+  getState?: () => string
+  getOrientation?: () => 'portrait' | 'landscape'
+  getPageCount?: () => number
+  getCurrentPageIndex?: () => number
+  getBoundsRect?: () => { height: number; pageWidth: number }
+  getRender?: () => { convertToGlobal: (p: Point, direction: 0 | 1) => Point }
+  getFlipController?: () => { fold: (p: Point) => void; stopMove: () => void }
+}
+
+/** How long a page takes to turn, in ms. Slow enough to see the paper bend. */
+const TURN_MS = 1400
+
+const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
+
+/**
+ * Turn a page the way a hand does: lift the bottom outer corner, carry it across in a soft
+ * arc (slow at first, quicker over the middle, settling at the end), and lay it down.
+ * page-flip's own turn moves the corner in a straight line at one speed, which looks
+ * mechanical. This drives its "user folds the corner" path instead. Returns false if the
+ * library can't (yet) do that, so the caller falls back to its own turn.
+ */
+function turnByHand(pf: PageFlipApi, forward: boolean, done: () => void): boolean {
+  const rect = pf.getBoundsRect?.()
+  const render = pf.getRender?.()
+  const ctrl = pf.getFlipController?.()
+  if (!rect || !render || !ctrl || pf.getState?.() !== 'read') return false
+  // One page at a time (phones) places pages differently: leave that to page-flip's own turn.
+  if (pf.getOrientation?.() !== 'landscape') return false
+  const index = pf.getCurrentPageIndex?.() ?? 0
+  const count = pf.getPageCount?.() ?? 0
+  if (forward ? index >= count - 1 : index < 1) return false
+
+  const w = rect.pageWidth
+  const h = rect.height
+  const m = Math.min(w, h) / 12 // where the fingers take hold, just in from the corner
+  const lift = h * 0.16 // how high the corner rises over the middle of the turn
+  const direction = forward ? 0 : 1 // page-flip's FlipDirection: FORWARD, BACK
+  // In the turning page's own coordinates: x from its outer edge (w) to past the spine (-w).
+  const at = (t: number) => {
+    const e = easeInOut(t)
+    // Taken a little in from the corner, laid down exactly on the bottom edge.
+    return render.convertToGlobal({ x: w - m - (2 * w - m) * e, y: h - m * (1 - e) - lift * Math.sin(Math.PI * e) }, direction)
+  }
+
+  const start = performance.now()
+  const step = (now: number) => {
+    let t = Math.min(1, (now - start) / TURN_MS)
+    try {
+      ctrl.fold(at(t))
+    } catch {
+      t = 1
+    }
+    if (t < 1) requestAnimationFrame(step)
+    else {
+      ctrl.stopMove() // lays it down and moves the book on a page
+      done()
+    }
+  }
+  requestAnimationFrame(step)
+  return true
 }
 
 /** Below this width one page shows at a time (phones, narrow windows). */
@@ -43,18 +109,25 @@ export const FlipBook = forwardRef<FlipBookHandle, Props>(function FlipBook(
   ref,
 ) {
   const flipRef = useRef<{ pageFlip: () => PageFlipApi | undefined }>(null)
+  const turning = useRef(false) // one turn at a time
+
+  const turn = (forward: boolean) => {
+    const pf = flipRef.current?.pageFlip()
+    if (!pf) return
+    if (calm) return forward ? pf.turnToNextPage() : pf.turnToPrevPage()
+    if (turning.current) return
+    turning.current = true
+    const byHand = turnByHand(pf, forward, () => (turning.current = false))
+    if (!byHand) {
+      turning.current = false
+      if (forward) pf.flipNext('bottom')
+      else pf.flipPrev('bottom')
+    }
+  }
 
   useImperativeHandle(ref, () => ({
-    next: () => {
-      const pf = flipRef.current?.pageFlip()
-      if (calm) pf?.turnToNextPage()
-      else pf?.flipNext('bottom') // lifted from the bottom corner, the way a hand turns a page
-    },
-    prev: () => {
-      const pf = flipRef.current?.pageFlip()
-      if (calm) pf?.turnToPrevPage()
-      else pf?.flipPrev('bottom')
-    },
+    next: () => turn(true),
+    prev: () => turn(false),
   }))
 
   // page-flip never removes its window resize listener; do it ourselves on unmount.
@@ -93,8 +166,8 @@ export const FlipBook = forwardRef<FlipBookHandle, Props>(function FlipBook(
       minHeight={100}
       maxHeight={height}
       drawShadow
-      maxShadowOpacity={0.5}
-      flippingTime={calm ? 1 : 1000}
+      maxShadowOpacity={0.65}
+      flippingTime={calm ? 1 : TURN_MS}
       usePortrait
       startZIndex={0}
       autoSize
@@ -105,7 +178,9 @@ export const FlipBook = forwardRef<FlipBookHandle, Props>(function FlipBook(
       useMouseEvents={false}
       swipeDistance={30}
       showPageCorners={false}
-      disableFlipByClick
+      // Off on purpose: with mouse events off nothing here is a click, and on it silently cancels
+      // "previous page" in one-page view (its start point falls outside the page).
+      disableFlipByClick={false}
       renderOnlyPageLengthChange
       onFlip={(e: { data: number }) => onFlip(e.data)}
       onInit={(e: { data: { mode: 'portrait' | 'landscape' } }) => onOrientation(e.data.mode)}

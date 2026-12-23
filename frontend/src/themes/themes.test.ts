@@ -20,8 +20,9 @@ describe('themes', () => {
 })
 
 describe('fonts and inks', () => {
-  it('has the four handwriting fonts and falls back to the first', () => {
-    expect(FONTS.map((f) => f.id)).toEqual(['caveat', 'dancing-script', 'homemade-apple', 'indie-flower'])
+  it('has four handwriting fonts, two formal ones, and falls back to the first', () => {
+    expect(FONTS.filter((f) => f.kind === 'hand').map((f) => f.id)).toEqual(['caveat', 'dancing-script', 'homemade-apple', 'indie-flower'])
+    expect(FONTS.filter((f) => f.kind === 'formal').map((f) => f.id)).toEqual(['times', 'newsreader'])
     expect(getFont('unknown').id).toBe('caveat')
   })
 
