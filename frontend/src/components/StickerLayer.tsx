@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import type * as Y from 'yjs'
-import { LOCAL_INK, UNIT } from '../lib/ink'
+import { LOCAL_INK, newUndoStep, UNIT } from '../lib/ink'
 import {
   isPlaced,
   MAX_WIDTH,
@@ -93,10 +93,14 @@ export function StickerLayer({ doc, pageId, canEdit }: { doc: Y.Doc; pageId: str
     doc.transact(() => stickerMap(doc).set(id, p), LOCAL_INK)
   }
   const remove = (id: string) => {
+    newUndoStep(doc)
     doc.transact(() => stickerMap(doc).delete(id), LOCAL_INK)
     select(null)
   }
-  const toFront = (id: string, p: Placed) => save(id, { ...p, z: topZ(doc) }, true)
+  const toFront = (id: string, p: Placed) => {
+    newUndoStep(doc)
+    save(id, { ...p, z: topZ(doc) }, true)
+  }
 
   const onMove = (e: React.PointerEvent) => {
     const g = gesture.current
@@ -170,6 +174,7 @@ export function StickerLayer({ doc, pageId, canEdit }: { doc: Y.Doc; pageId: str
                 e.stopPropagation()
                 select(`${pageId}/${id}`)
                 layerRef.current?.setPointerCapture(e.pointerId)
+                newUndoStep(doc) // one drag = one undo
                 gesture.current = { kind: 'move', id, start: stored, px: e.clientX, py: e.clientY }
               }}
               onKeyDown={(e) => {
@@ -183,7 +188,10 @@ export function StickerLayer({ doc, pageId, canEdit }: { doc: Y.Doc; pageId: str
                 }
                 if (e.key === 'Delete' || e.key === 'Backspace') remove(id)
                 else if (e.key === 'Escape') select(null)
-                else if (moves[e.key]) save(id, { ...stored, x: stored.x + moves[e.key][0], y: stored.y + moves[e.key][1] }, true)
+                else if (moves[e.key]) {
+                  newUndoStep(doc)
+                  save(id, { ...stored, x: stored.x + moves[e.key][0], y: stored.y + moves[e.key][1] }, true)
+                }
                 else if (e.key === 'Enter' || e.key === ' ') select(isSel ? null : `${pageId}/${id}`)
                 else return
                 e.preventDefault()
@@ -224,6 +232,7 @@ export function StickerLayer({ doc, pageId, canEdit }: { doc: Y.Doc; pageId: str
                       const cx = box.left + box.width / 2
                       const cy = box.top + box.height / 2
                       layerRef.current?.setPointerCapture(e.pointerId)
+                      newUndoStep(doc)
                       gesture.current = {
                         kind: 'turn',
                         id,

@@ -280,6 +280,7 @@ Built after Milestone 4, so everything here had to fit end-to-end encryption fro
 **Why:** The text already lives in that document, so drawings get live sync, offline editing, IndexedDB storage and encryption with the page key for free. No server change. Measuring in page widths keeps a drawing's shape when the book is shown bigger or smaller.
 **Eraser:** rubs out whole lines (a map delete). Cutting a line in half would turn one entry into two and fight with a friend editing the same line.
 **Undo:** a Yjs `UndoManager` over drawings and stickers that only tracks your own changes, like undo for writing. Ctrl+Z undoes drawing when the cursor isn't in the writing.
+Each gesture (one line, one eraser swipe, one sticker drag or turn) starts a new undo step (`stopCapturing`). Yjs otherwise merges changes made within 400 ms, so drawing a line and rubbing it out quickly were undone together, and the line didn't come back. CI caught this.
 **Limits:** 1500 points per line, 3000 lines and 60 stickers per page, so one page stays well under the 5 MB snapshot limit. Strokes and stickers from other browsers are checked before they're drawn (colour must be `#rrggbb`, numbers in range), since a friend's browser could send anything.
 
 ### Layers on a page

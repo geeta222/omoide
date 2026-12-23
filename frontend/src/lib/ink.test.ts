@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import * as Y from 'yjs'
-import { drawingUndo, inkMap, isStroke, LOCAL_INK, makeStroke, pointsOf, simplify, strokeHit, strokePath, UNIT } from './ink'
+import { drawingUndo, inkMap, isStroke, LOCAL_INK, makeStroke, newUndoStep, pointsOf, simplify, strokeHit, strokePath, UNIT } from './ink'
 
 describe('drawing', () => {
   it('drops points that add nothing (Ramer–Douglas–Peucker)', () => {
@@ -51,5 +51,24 @@ describe('drawing', () => {
     expect([...ink.keys()]).toEqual(['friend'])
     um.redo()
     expect(ink.has('mine')).toBe(true)
+  })
+
+  it('rubbing out a line right after drawing it is its own undo step', () => {
+    // Yjs groups changes within 400 ms; each gesture must start a new step, or undo would
+    // take back the line and the erasing together (this failed on CI).
+    const doc = new Y.Doc()
+    const um = drawingUndo(doc)
+    const ink = inkMap(doc)
+    const s = makeStroke([[0.1, 0.1, 0.5], [0.2, 0.2, 0.5]], '#000000', 40, false, 'me')!
+    for (const id of ['pen', 'marker']) {
+      newUndoStep(doc)
+      doc.transact(() => ink.set(id, s), LOCAL_INK)
+    }
+    newUndoStep(doc)
+    doc.transact(() => ink.delete('marker'), LOCAL_INK)
+    um.undo()
+    expect([...ink.keys()].sort()).toEqual(['marker', 'pen'])
+    um.undo()
+    expect([...ink.keys()]).toEqual(['pen'])
   })
 })

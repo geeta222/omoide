@@ -17,7 +17,7 @@ import { useKeys } from './keys'
 import { api, request } from './api'
 import { fromB64, keyFromRaw, lockWithKey, macHex, makeContentKey, open, openWithKey, personalKeys, rawKey, seal } from './crypto'
 import { idbClear, idbGet, idbSet } from './idb'
-import { LOCAL_INK, newId, UNIT } from './ink'
+import { LOCAL_INK, newId, newUndoStep, UNIT } from './ink'
 import { getLocalUser, peekPageDoc } from './pageDocs'
 import { useBookUi } from '../store/bookUi'
 import type { Pixels } from './cutout'
@@ -126,6 +126,7 @@ export function placeSticker(pageId: string, src: StickerSrc, aspect: number): b
     by: getLocalUser()?.id ?? '',
   }
   const id = newId()
+  newUndoStep(entry.doc)
   entry.doc.transact(() => map.set(id, placed), LOCAL_INK)
   ui.setDrawTool(null)
   ui.setSelectedSticker(`${pageId}/${id}`)

@@ -8,6 +8,7 @@ import {
   makeStroke,
   MAX_STROKES,
   newId,
+  newUndoStep,
   pointsOf,
   strokeHit,
   strokePath,
@@ -104,7 +105,9 @@ export function InkLayer({ doc, canEdit }: { doc: Y.Doc; canEdit: boolean }) {
       return
     }
     const stroke = makeStroke(pts, color, width, marker, getLocalUser()?.id ?? '')
-    if (stroke) doc.transact(() => ink.set(newId(), stroke), LOCAL_INK)
+    if (!stroke) return
+    newUndoStep(doc)
+    doc.transact(() => ink.set(newId(), stroke), LOCAL_INK)
   }
 
   return (
@@ -122,6 +125,7 @@ export function InkLayer({ doc, canEdit }: { doc: Y.Doc; canEdit: boolean }) {
         e.currentTarget.setPointerCapture(e.pointerId)
         const { x, y } = toPage(e)
         if (tool === 'eraser') {
+          newUndoStep(doc) // one swipe of the eraser = one undo
           setEraserAt({ x, y })
           erase(x, y)
           return

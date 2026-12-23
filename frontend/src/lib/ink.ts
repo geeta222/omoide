@@ -70,6 +70,15 @@ export function drawingUndo(doc: Y.Doc): Y.UndoManager {
   return um
 }
 
+/**
+ * Start a new undo step. Yjs groups changes made within 400 ms into one step, so without this
+ * a line drawn and rubbed out quickly would be undone together. Each gesture (a line, an
+ * eraser swipe, moving a sticker) starts its own step.
+ */
+export function newUndoStep(doc: Y.Doc) {
+  drawingUndo(doc).stopCapturing()
+}
+
 // ---------- smoothing before saving ----------
 /** Distance from p to the segment a-b. */
 function segDist(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
