@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><defs>
+<linearGradient id="a" x1="0.2" y1="0" x2="0.8" y2="1"><stop offset="0" stop-color="#ffe0ec"/><stop offset=".45" stop-color="#ff9fc0"/><stop offset="1" stop-color="#e85d8f"/></linearGradient>
+<linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset=".5" stop-color="#ffd6e6" stop-opacity=".25"/><stop offset="1" stop-color="#c94a7c" stop-opacity=".3"/></linearGradient>
+<radialGradient id="c" cx=".35" cy=".3" r=".7"><stop offset="0" stop-color="#d8f3ff" stop-opacity=".7"/><stop offset=".5" stop-color="#ffe7f6" stop-opacity=".0"/></radialGradient></defs>
+<polygon points="100.0,12.0 125.9,68.4 187.5,75.6 141.8,117.6 154.1,178.4 100.0,148.0 45.9,178.4 58.2,117.6 12.5,75.6 74.1,68.4" fill="url(#a)" stroke="url(#a)" stroke-width="16" stroke-linejoin="round"/>
+<polygon points="100.0,12.0 125.9,68.4 187.5,75.6 141.8,117.6 154.1,178.4 100.0,148.0 45.9,178.4 58.2,117.6 12.5,75.6 74.1,68.4" fill="url(#c)" stroke-linejoin="round"/>
+<polygon points="100.0,52.0 114.7,83.8 149.5,87.9 123.8,111.7 130.6,146.1 100.0,129.0 69.4,146.1 76.2,111.7 50.5,87.9 85.3,83.8" fill="url(#b)" stroke="#fff" stroke-opacity=".35" stroke-width="3" stroke-linejoin="round"/>
+<path d="M58 70 Q74 44 96 30" stroke="#fff" stroke-width="7" stroke-linecap="round" fill="none" opacity=".85"/>
+<circle cx="52" cy="84" r="4.5" fill="#fff" opacity=".9"/>
+<path d="M150 150 l3 -9 l3 9 l9 3 l-9 3 l-3 9 l-3 -9 l-9 -3z" fill="#fff" opacity=".8"/></svg>

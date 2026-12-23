@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><defs>
+<linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffafa"/><stop offset="1" stop-color="#eadcdc"/></linearGradient>
+<radialGradient id="p" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffe0ea"/><stop offset=".55" stop-color="#f9a8c2"/><stop offset="1" stop-color="#ea7fa4"/></radialGradient></defs>
+<path d="M30 40 h140 q16 0 16 16 v70 q0 16 -16 16 h-26 l6 30 l-32 -30 h-88 q-16 0 -16 -16 v-70 q0 -16 16 -16z" fill="url(#a)" stroke="#cdb8b8" stroke-width="3" stroke-linejoin="round"/>
+<path d="M30 48 h120" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+<path d="M58.0 109.0 C46.0 101.0 38.0 94.0 40.4 85.0 C42.8 76.0 54.0 75.0 58.0 83.0 C62.0 75.0 73.2 76.0 75.6 85.0 C78.0 94.0 70.0 101.0 58.0 109.0 Z" fill="url(#p)"/><path d="M100.0 109.0 C88.0 101.0 80.0 94.0 82.4 85.0 C84.8 76.0 96.0 75.0 100.0 83.0 C104.0 75.0 115.2 76.0 117.6 85.0 C120.0 94.0 112.0 101.0 100.0 109.0 Z" fill="url(#p)"/><path d="M142.0 109.0 C130.0 101.0 122.0 94.0 124.4 85.0 C126.8 76.0 138.0 75.0 142.0 83.0 C146.0 75.0 157.2 76.0 159.6 85.0 C162.0 94.0 154.0 101.0 142.0 109.0 Z" fill="url(#p)"/>
+<ellipse cx="50" cy="82" rx="5" ry="3" transform="rotate(-35 50 82)" fill="#fff"/><ellipse cx="92" cy="82" rx="5" ry="3" transform="rotate(-35 92 82)" fill="#fff"/><ellipse cx="134" cy="82" rx="5" ry="3" transform="rotate(-35 134 82)" fill="#fff"/></svg>

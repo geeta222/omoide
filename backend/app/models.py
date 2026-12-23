@@ -4,6 +4,7 @@ These mirror ``schema.sql`` (users ≈ auth.users + profiles).
 
 Milestone 3 adds sharing (``shares``, ``invites``) and the live edit log (``page_updates``).
 Milestone 4 adds the key columns (all opaque to the server), device links and passkeys.
+Milestone 2 (built after 4) adds ``stickers``: pictures encrypted in the browser.
 
 Everything that holds diary content (``snapshot``, ``page_updates.data``) or a key
 (``owner_key``, ``page_key``, ``shared_key``, ``key_backup``) is bytes or text that the
@@ -221,6 +222,35 @@ class Passkey(Base):
     public_key: Mapped[bytes] = mapped_column(LargeBinary)
     sign_count: Mapped[int] = mapped_column(Integer, default=0)
     name: Mapped[str] = mapped_column(String(60), default="Passkey")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class Sticker(Base):
+    """A picture someone made into a sticker. Encrypted in their browser before upload.
+
+    Each picture has its own random key. Where a sticker is placed, that key sits inside the
+    page's (encrypted) Yjs document, so whoever can read the page can see the sticker. The
+    uploader's "My stickers" tray keeps the key too, locked with a key derived from their
+    private key (``locked_key``). The server never sees a picture or a usable key.
+    """
+
+    __tablename__ = "stickers"
+    __table_args__ = (UniqueConstraint("owner_id", "digest", name="uq_sticker_owner_digest"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    # HMAC of the picture with the owner's own secret: spots the same picture added twice,
+    # without telling the server anything about it (or letting two people's digests match).
+    digest: Mapped[str] = mapped_column(String(64))
+    width: Mapped[int] = mapped_column(Integer)
+    height: Mapped[int] = mapped_column(Integer)
+    # The picture's key, locked for the owner's tray.
+    locked_key: Mapped[str] = mapped_column(Text)
+    # 0xE1 envelope (see envelope.py), WebP or PNG inside. Null until the upload finishes.
+    data: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
+    size: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # Shown in "My stickers". Removing it from the tray keeps the picture: pages may use it.
+    in_tray: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 

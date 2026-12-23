@@ -5,8 +5,10 @@ import { colorFor } from '../lib/pageDocs'
 import { useBookUi } from '../store/bookUi'
 import { usePrefs } from '../store/prefs'
 import { DateTimeBar } from './DateTimeBar'
+import { InkLayer } from './InkLayer'
 import { LaserLayer } from './LaserLayer'
 import { PageEditor } from './PageEditor'
+import { StickerLayer } from './StickerLayer'
 
 interface Props {
   bookId: string
@@ -54,12 +56,26 @@ export const DiaryPage = forwardRef<HTMLDivElement, Props>(function DiaryPage({ 
             <PageStatus pageId={pageId} />
             <span className="font-hand text-base">{index + 1}</span>
           </footer>
+          <PageArt pageId={pageId} />
           <LaserLayer pageId={pageId} />
         </div>
       )}
     </div>
   )
 })
+
+/** Stickers and drawing, over the writing, once the page's document is open. */
+function PageArt({ pageId }: { pageId: string }) {
+  const { doc, status, role, closed } = usePageDoc(pageId)
+  if (status !== 'ready') return null
+  const canEdit = role !== 'read' && !closed
+  return (
+    <>
+      <StickerLayer doc={doc} pageId={pageId} canEdit={canEdit} />
+      <InkLayer doc={doc} canEdit={canEdit} />
+    </>
+  )
+}
 
 /** Save state, or a short notice like "This page is full". */
 function PageStatus({ pageId }: { pageId: string }) {

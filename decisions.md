@@ -270,3 +270,38 @@ Several backgrounds double as covers, cropped with a focal point per cover. The 
 - Reconnecting is a fallback only (refreshing didn't help, or our copy of the page list is behind). Those planned reconnects (code 4000) skip the backoff.
 **Why this is safe without reconnecting:** A rekey keeps the page's update numbers, and the new snapshot only re-encrypts what connected browsers already have. So nothing needs downloading again.
 **Tests:** The two-browser test now checks that Mei opens **no new connection** during the key change. `E2E_SLOW=2.5` runs the test browsers 2.5× slower, like CI; the whole collab suite passes that way. The longest test is marked `test.slow()`, because three sign-ups each make an RSA key pair, which can take many seconds on a slow machine. Each live-sync check still has its normal 15 s.
+
+## Milestone 2: Drawing and stickers
+
+Built after Milestone 4, so everything here had to fit end-to-end encryption from the start.
+
+### Drawings live in the page's Yjs document
+**What:** Each stroke is one entry in the page document's `ink` map: colour, size, highlighter or not, who drew it, and its points as whole numbers (x and y in 1/10000 of the page width, pressure 0–100). Points are thinned with Ramer–Douglas–Peucker before saving (tolerance: a fraction of the line's own width), then drawn with `perfect-freehand` as SVG paths.
+**Why:** The text already lives in that document, so drawings get live sync, offline editing, IndexedDB storage and encryption with the page key for free. No server change. Measuring in page widths keeps a drawing's shape when the book is shown bigger or smaller.
+**Eraser:** rubs out whole lines (a map delete). Cutting a line in half would turn one entry into two and fight with a friend editing the same line.
+**Undo:** a Yjs `UndoManager` over drawings and stickers that only tracks your own changes, like undo for writing. Ctrl+Z undoes drawing when the cursor isn't in the writing.
+**Limits:** 1500 points per line, 3000 lines and 60 stickers per page, so one page stays well under the 5 MB snapshot limit. Strokes and stickers from other browsers are checked before they're drawn (colour must be `#rrggbb`, numbers in range), since a friend's browser could send anything.
+
+### Layers on a page
+Writing at the bottom, then stickers, then drawing, then the laser. You can draw over a sticker, like on paper. The drawing layer only catches the pointer while a drawing tool is in hand, and the pen, the laser and writing are mutually exclusive, so there's never a doubt about what a press does.
+
+### Sticker pictures are encrypted with their own key
+**What:** A pasted or chosen picture is decoded in the browser (which is the real file-type check), shrunk to 1024 px, cut out, and saved again as WebP (PNG if the browser can't write WebP). Saving through a canvas keeps only the pixels, so location and camera data are gone. The result is encrypted with a **new random AES key** in the usual `0xE1` envelope and uploaded.
+The key goes **into the page document**, next to the sticker's position. Whoever can read the page can see the sticker; the server never can.
+**Why not the page key:** the same sticker can be used on many pages and books, and page keys change when a friend is removed. A per-picture key travels with each use.
+**Fetching:** `GET /stickers/{id}/image` works for any signed-in person with the id. The server can't tell which pages use a picture (that's inside encrypted pages), so it can't check page access. That's safe because the bytes are ciphertext and the key only exists inside pages you can read. Ids are random UUIDs. After a friend is removed they could still open pictures they had already seen, which is the same as the writing they already read.
+**Upload in two steps** (describe → send bytes): the same shape as a presigned upload, so moving the bytes from the database to S3 or similar in Milestone 6 changes only where step two sends them.
+**Server checks:** signed in, at most 2 MB, envelope header present, at most 500 stickers per person, and pictures never change once stored (pages point at them).
+
+### "My stickers" and storing a picture once
+**What:** Two keys are derived from your private key with HKDF: one locks each picture's key for your tray (`locked_key`), and one makes an HMAC of the picture (`digest`). Adding the same picture again finds the same digest, reuses the stored copy and opens its old key from the tray.
+**Why derive instead of a new key:** your private key is already on every device you link, so the tray works everywhere with nothing extra to sync or back up. An HMAC (instead of a plain hash) means the server can't check whether you have a known picture, and two people's identical pictures don't match.
+**Removing from the tray** only hides it: pages that use it keep showing it.
+Downloaded pictures are cached in IndexedDB **still encrypted** (so they open offline) and deleted on sign-out.
+
+### Background removal without a model
+**What:** Automatic removal finds the colour most of the picture's edge has, then fills that colour inwards from the edges and stops at the object. Colours close to the background fade out gradually for a soft edge. If less than 60% of the edge is one colour, it leaves the picture alone and suggests the lasso.
+**Why not a machine-learning model:** the usual in-browser background-removal library is AGPL (a problem for this repo), and the models are 40–80 MB to download. Most pictures people turn into stickers sit on a plain background, and the manual tools (lasso, erase, restore, undo) cover the rest. A model can be added later as another "Auto" choice.
+
+### The starter pack
+Twelve stickers in the glossy, pastel 3D style of the inspiration pictures (glass heart, jelly star, cherries, strawberry, flower button, heart bubble, love letter, heart and star folders, music CD, latte mug, pushpin). They were **drawn new as SVGs**, not copied: the inspiration pictures are other people's art. They're app files (precached, so they work offline), and a page stores just their name.

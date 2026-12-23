@@ -108,6 +108,15 @@ function redirectTyping(pageId: string, text: string): boolean {
   return false
 }
 
+/** The first picture on the clipboard, if any (a copied image, not a copied web page). */
+export function pictureIn(data: DataTransfer | null): File | null {
+  if (!data) return null
+  for (const item of data.items) {
+    if (item.kind === 'file' && item.type.startsWith('image/')) return item.getAsFile()
+  }
+  return null
+}
+
 interface BoundProps {
   pageId: string
   doc: Y.Doc
@@ -151,6 +160,13 @@ function BoundEditor({ pageId, doc, awareness, readOnly, placeholder }: BoundPro
         attributes: { class: 'diary-text', 'aria-label': 'Diary page', spellcheck: 'true' },
         handleTextInput: (_view, _from, _to, text) => redirectTyping(pageId, text),
         handleKeyDown: (_view, e) => e.key === 'Enter' && !e.shiftKey && redirectTyping(pageId, '\n'),
+        // A pasted picture becomes a sticker (it opens in the cut-out editor first).
+        handlePaste: (_view, e) => {
+          const file = readOnly ? null : pictureIn(e.clipboardData)
+          if (!file) return false
+          useBookUi.getState().setCutout({ file, pageId })
+          return true
+        },
       },
       onUpdate: ({ editor, transaction }) => handleOverflow(editor, transaction, pageId),
     },

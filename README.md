@@ -2,7 +2,7 @@
 
 A diary that looks and feels like a real book: themes with falling petals, handwriting fonts and page turning. Share a page or a whole diary with friends and write together live, end-to-end encrypted, and keep writing offline.
 
-**Status:** Milestones 0 (setup), 1 (the diary), 3 (sharing and writing together) and 4 (privacy and offline) are done. Milestone 2 (drawing and stickers) is next. See [`build plan.md`](build%20plan.md).
+**Status:** Milestones 0 (setup), 1 (the diary), 2 (drawing and stickers), 3 (sharing and writing together) and 4 (privacy and offline) are done. Milestone 5 (AI features) is next. See [`build plan.md`](build%20plan.md).
 
 ## What works
 
@@ -18,6 +18,8 @@ A diary that looks and feels like a real book: themes with falling petals, handw
 - Ink colors (black, blue, brown, pink) and **eight papers** per page: lined, plain, dotted, grid, handmade, kraft, a **sakura frame** with binder rings, and **scrapbook** with a denim star and a gold clip.
 - A **cover collection** (kitties, Starry Night, pixel blossom, pink tiles, meadow, sea, denim, gingham, and more) and a **background picture** of your choice behind the book, with a "Soften" slider. You can also use your own photo, kept on your device only.
 - A date and time bar on every page.
+- **Drawing** on any page: pen, highlighter and eraser, seven colours (or any colour) and three sizes, with undo. Lines are smoothed as you draw and kept small when saved.
+- **Stickers**: a starter pack of glossy pastel stickers, or **your own pictures**. Paste a picture (Ctrl+V) or pick a file: a plain background is removed automatically, and you can cut it out by hand (lasso, erase, restore). Move, resize, turn and peel stickers off. Your pictures are kept in **My stickers** to use again.
 - The writing editor (TipTap). Each page is a **Yjs document** and **autosaves** with no Save button.
 - A daily quote reminder at a time you choose.
 
@@ -31,7 +33,7 @@ A diary that looks and feels like a real book: themes with falling petals, handw
 
 **Privacy and offline**
 
-- **End-to-end encrypted**: pages are encrypted in the browser (Web Crypto) before they're sent. The server stores and relays only ciphertext. Removing a friend changes the keys.
+- **End-to-end encrypted**: pages, drawings and sticker pictures are encrypted in the browser (Web Crypto) before they're sent. The server stores and relays only ciphertext. Removing a friend changes the keys.
 - A **recovery key** at sign-up resets a forgotten password without losing the diary. **Link a new device** by scanning a QR code from one you're signed in on.
 - Open a locked diary with a **passkey** (fingerprint or face).
 - **Offline**: pages are kept in the browser (IndexedDB), writing offline syncs when you're back, and the app is installable as a **PWA**.

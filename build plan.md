@@ -70,22 +70,26 @@ The basic diary that looks and feels real.
 ## Milestone 2: Drawing and Stickers 🎨 (Weeks 4–5)
 
 ### Drawing
-- [ ] Drawing layer on top of each page (pen, eraser, colors)
-- [ ] Smooth strokes with `perfect-freehand`
-- [ ] Smooth the points before saving (Ramer–Douglas–Peucker) to keep data small
-- [ ] Save drawings inside the page's Yjs document
+- [x] Drawing layer on top of each page (pen, highlighter, eraser, colours, sizes, undo)
+- [x] Smooth strokes with `perfect-freehand`
+- [x] Smooth the points before saving (Ramer–Douglas–Peucker) to keep data small
+- [x] Save drawings inside the page's Yjs document
 
 ### Stickers
-- [ ] Paste an image straight from the clipboard (copy from Pinterest, then Ctrl+V or long-press paste)
-- [ ] Upload straight to storage (S3 or Cloudinary) with a presigned URL
-- [ ] Convert to WebP to keep files small
-- [ ] Automatic background removal
-- [ ] Move, resize and rotate stickers on the page
-- [ ] Safety checks: real file type, size limit, remove location data (EXIF)
-- [ ] Store each image only once (hash check)
-- [ ] "My stickers" collection to reuse old stickers
+- [x] Paste an image straight from the clipboard (copy from Pinterest, then Ctrl+V or long-press paste)
+- [ ] Upload straight to storage (S3 or Cloudinary) with a presigned URL. *For now:* a two-step upload shaped like a presigned one (describe the sticker, then send the bytes), with the encrypted bytes kept in the database. Moving the bytes to S3 belongs with the deploy work in Milestone 6.
+- [x] Convert to WebP to keep files small
+- [x] Automatic background removal
+- [x] Manual cut-out: trace around the part you want (lasso), or erase and restore with a brush, to fix or replace the automatic cut
+- [x] Built-in sticker pack in the glossy 3D pastel style of the "sticker inspo" images: jelly stars, glass hearts, pink folders, cherries, strawberries, a pushpin, a heart speech bubble, a love letter, a flower button, a CD and a mug (drawn new, not copied)
+- [x] Move, resize and rotate stickers on the page
+- [x] Safety checks: real file type, size limit, remove location data (EXIF)
+- [x] Store each image only once (hash check)
+- [x] "My stickers" collection to reuse old stickers
 
 **Done when:** you paste a Pinterest image and it shows up as a cut-out sticker, and drawings stay after a refresh. **Deploy it.**
+
+> Built after Milestone 4, so stickers and drawings are end-to-end encrypted like the writing (see `decisions.md`). Done, except the S3 move and the deploy.
 
 ---
 

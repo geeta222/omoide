@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useMe, useUpdateSettings } from '../lib/hooks'
 import { forgetKeys, useKeys } from '../lib/keys'
 import { forgetOwnBackdrop } from '../lib/ownBackdrop'
+import { forgetStickers } from '../lib/stickers'
 import { dropAll, flushAll } from '../lib/pageDocs'
 import { useAuth } from '../store/auth'
 import { useBookUi } from '../store/bookUi'
@@ -61,6 +62,7 @@ export function SettingsMenu() {
     await dropAll(true)
     await forgetKeys()
     await forgetOwnBackdrop()
+    await forgetStickers()
     useLocks.setState({ tokens: {} })
     sessionStorage.removeItem('omoide-key-skip')
     logout()

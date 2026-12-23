@@ -804,3 +804,183 @@ body {
 .has-backdrop > footer {
   border-top: 1px solid var(--c-border);
 }
+
+/* ---------- Drawing (Milestone 2) ---------- */
+/* Lines sit over the writing. The layer only catches the pointer while a drawing tool is in hand. */
+.ink-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 4;
+  pointer-events: none;
+}
+.ink-layer.is-on {
+  pointer-events: auto;
+  touch-action: none;
+  cursor: crosshair;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--c-accent) 35%, transparent);
+}
+.ink-layer.is-eraser {
+  cursor: none;
+}
+.ink-marker {
+  opacity: 0.38;
+  mix-blend-mode: multiply;
+}
+[data-mode='night'] .ink-marker {
+  mix-blend-mode: screen;
+  opacity: 0.45;
+}
+.ink-eraser {
+  fill: rgba(255, 255, 255, 0.35);
+  stroke: #777;
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+.ink-dot {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 999px;
+  box-shadow: 0 0 0 2px var(--c-paper);
+}
+
+/* ---------- Stickers ---------- */
+/* Between the writing and the drawing: you can draw over a sticker, like on real paper. */
+.sticker-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+.sticker {
+  position: absolute;
+  pointer-events: none;
+  user-select: none;
+  touch-action: none;
+  transform-origin: center;
+  filter: drop-shadow(0 2px 2px rgba(60, 30, 40, 0.22)) drop-shadow(0 6px 10px rgba(60, 30, 40, 0.12));
+}
+.sticker-layer.is-live .sticker {
+  pointer-events: auto;
+  cursor: grab;
+}
+.sticker.is-moving {
+  cursor: grabbing;
+  filter: drop-shadow(0 6px 6px rgba(60, 30, 40, 0.25)) drop-shadow(0 14px 18px rgba(60, 30, 40, 0.16));
+}
+.sticker:focus-visible,
+.sticker.is-selected {
+  outline: 2px dashed var(--c-accent);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+.sticker img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+.sticker-btn {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 999px;
+  background: var(--c-paper);
+  color: var(--c-text);
+  font-size: 0.85rem;
+  line-height: 1;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--c-border);
+}
+.sticker-peel {
+  top: -0.9rem;
+  right: -0.9rem;
+  cursor: pointer;
+}
+.sticker-front {
+  top: -0.9rem;
+  left: -0.9rem;
+  cursor: pointer;
+}
+.sticker-turn {
+  bottom: -0.9rem;
+  right: -0.9rem;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+.sticker-loading,
+.sticker-missing {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 12px;
+  border: 2px dashed color-mix(in srgb, var(--c-accent) 40%, transparent);
+}
+.sticker-loading {
+  animation: sticker-wait 1.2s ease-in-out infinite alternate;
+}
+@keyframes sticker-wait {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 0.8;
+  }
+}
+.sticker-pick {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  width: 100%;
+  padding: 0.35rem;
+  border-radius: 0.8rem;
+  background: var(--c-bg2);
+  transition: transform 0.15s ease;
+}
+.sticker-pick:hover:not(:disabled) {
+  transform: scale(1.06) rotate(-3deg);
+}
+.sticker-pick img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 2px rgba(60, 30, 40, 0.2));
+}
+.draw-palette {
+  max-width: min(46rem, calc(100vw - 1rem));
+}
+
+/* ---------- Cut-out editor ---------- */
+/* A checkerboard behind the picture shows what will be see-through. */
+.cutout-stage,
+.cutout-canvas {
+  background-color: #fff;
+  background-image:
+    linear-gradient(45deg, #e8e2e4 25%, transparent 25%),
+    linear-gradient(-45deg, #e8e2e4 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #e8e2e4 75%),
+    linear-gradient(-45deg, transparent 75%, #e8e2e4 75%);
+  background-size: 18px 18px;
+  background-position:
+    0 0,
+    0 9px,
+    9px -9px,
+    -9px 0;
+}
+.cutout-lasso {
+  fill: color-mix(in srgb, var(--c-accent) 15%, transparent);
+  stroke: var(--c-accent);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+}
+.cutout-brush {
+  fill: none;
+  stroke: #222;
+  stroke-width: 1.5;
+  filter: drop-shadow(0 0 1px #fff);
+}

@@ -27,6 +27,10 @@ class Settings(BaseSettings):
     # Largest awareness message (cursor + name).
     max_awareness_bytes: int = 16 * 1024
 
+    # Stickers: largest encrypted picture, and how many one person may keep.
+    max_sticker_bytes: int = 2 * 1024 * 1024
+    max_stickers: int = 500
+
     # Redis for pub/sub between servers. Empty = one server, rooms in memory only.
     redis_url: str = ""
 

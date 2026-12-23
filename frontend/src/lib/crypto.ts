@@ -154,6 +154,39 @@ export async function open(
   return new Uint8Array(pt)
 }
 
+// ---------- keys of your own, derived from your private key ----------
+/**
+ * Two keys only you can make, on any of your devices: one locks the keys in your "My stickers"
+ * tray, one makes a fingerprint of a picture (so the same picture isn't stored twice). They
+ * come from your private key, so a linked or recovered device gets them too.
+ */
+export async function personalKeys(priv: CryptoKey): Promise<{ lock: CryptoKey; mac: CryptoKey }> {
+  const base = await subtle.importKey('raw', await exportPrivateKey(priv), 'HKDF', false, ['deriveKey'])
+  const params = (info: string) => ({
+    name: 'HKDF',
+    hash: 'SHA-256',
+    salt: new TextEncoder().encode('omoide-personal-v1'),
+    info: new TextEncoder().encode(info),
+  })
+  const lock = await subtle.deriveKey(params('sticker-tray'), base, { name: 'AES-GCM', length: 256 }, false, [
+    'encrypt',
+    'decrypt',
+  ])
+  const mac = await subtle.deriveKey(params('sticker-digest'), base, { name: 'HMAC', hash: 'SHA-256', length: 256 }, false, [
+    'sign',
+  ])
+  return { lock, mac }
+}
+
+export async function macHex(key: CryptoKey, data: Uint8Array): Promise<string> {
+  const sig = new Uint8Array(await subtle.sign('HMAC', key, asBuf(data)))
+  return [...sig].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+export async function rawKey(key: CryptoKey): Promise<string> {
+  return toB64(await subtle.exportKey('raw', key))
+}
+
 // ---------- recovery key ----------
 // 160 random bits, shown as 8 groups of 4 letters/digits (Crockford base32: no I, L, O, U).
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'

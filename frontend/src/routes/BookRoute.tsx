@@ -3,12 +3,16 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Backdrop, useBackdropImage } from '../components/Backdrop'
 import { BookCover } from '../components/BookCover'
+import { CutoutEditor } from '../components/CutoutEditor'
 import { DecoratePanel } from '../components/DecoratePanel'
 import { DiarySettings } from '../components/DiarySettings'
+import { DrawPalette, DrawToggle } from '../components/DrawTool'
 import { Dustbin } from '../components/Dustbin'
 import { LaserTool } from '../components/LaserTool'
 import { FlipBook, TWO_PAGE_MIN_WIDTH, type FlipBookHandle } from '../components/FlipBook'
+import { pictureIn } from '../components/PageEditor'
 import { SharePanel } from '../components/SharePanel'
+import { StickerTray } from '../components/StickerTray'
 import { StylePanel } from '../components/StylePanel'
 import { UnlockForm } from '../components/UnlockForm'
 import { ApiError, type Book, type Page, type ThemeId } from '../lib/api'
@@ -222,6 +226,24 @@ export function BookRoute() {
   useEffect(() => {
     if (activePage && activePage.id !== activePageId) setActivePage(activePage.id)
   }, [activePage, activePageId, setActivePage])
+
+  // A picture pasted anywhere in the open book (not only into the writing) becomes a sticker
+  // on the page you're on. Pasting into the writing is handled by the editor itself.
+  const activeWritable = !!activePage && activePage.role !== 'read'
+  const activeId = activePage?.id
+  useEffect(() => {
+    if (phase !== 'open' || !activeWritable || !activeId) return
+    const onPaste = (e: ClipboardEvent) => {
+      const t = e.target as HTMLElement
+      if (e.defaultPrevented || t.isContentEditable || ['INPUT', 'TEXTAREA'].includes(t.tagName)) return
+      const file = pictureIn(e.clipboardData)
+      if (!file) return
+      e.preventDefault()
+      useBookUi.getState().setCutout({ file, pageId: activeId })
+    }
+    document.addEventListener('paste', onPaste)
+    return () => document.removeEventListener('paste', onPaste)
+  }, [phase, activeWritable, activeId])
 
   // Arrow keys turn pages (but not while you're typing).
   useEffect(() => {
@@ -463,8 +485,19 @@ export function BookRoute() {
         )}
       </div>
 
+      <div className="pointer-events-none absolute inset-x-0 bottom-[calc(3.6rem+env(safe-area-inset-bottom))] z-40 flex justify-center px-2">
+        <div className="pointer-events-auto">
+          <DrawPalette pageId={activePage?.id ?? null} />
+        </div>
+      </div>
+      <CutoutEditor />
+
       <footer className="bars-in relative z-30 flex items-center justify-between gap-2 px-3 py-2">
-        <LaserTool />
+        <div className="flex items-center gap-1.5">
+          <LaserTool />
+          <DrawToggle disabled={!activeWritable} />
+          <StickerTray pageId={activePage?.id ?? null} disabled={!activeWritable} />
+        </div>
         <nav className="flex flex-wrap items-center justify-center gap-2 sm:gap-3" aria-label="Turn pages">
           <button className="btn btn-ghost" onClick={() => flipRef.current?.prev()} disabled={atStart}>
             Previous

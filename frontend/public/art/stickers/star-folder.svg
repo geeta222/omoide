@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><defs>
+<linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d6e6ff"/><stop offset="1" stop-color="#9fc0f2"/></linearGradient>
+<linearGradient id="gb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d6e6ff"/><stop offset=".55" stop-color="#9fc0f2"/><stop offset="1" stop-color="#7ea5e6"/></linearGradient></defs>
+<path d="M18 52 q0 -14 14 -14 h46 q8 0 13 7 l7 9 h70 q14 0 14 14 v20 h-164z" fill="url(#ga)" stroke="#5d84c8" stroke-opacity=".5" stroke-width="3"/>
+<rect x="12" y="62" width="176" height="116" rx="20" fill="url(#gb)" stroke="#5d84c8" stroke-opacity=".55" stroke-width="3"/>
+<rect x="22" y="72" width="156" height="96" rx="14" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="3"/>
+<path d="M30 74 h120" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".7"/>
+<defs><linearGradient id="j" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".4" stop-color="#e3ecff"/><stop offset=".7" stop-color="#f4dcff"/><stop offset="1" stop-color="#9fb8ec"/></linearGradient></defs>
+<polygon points="100.0,82.0 111.2,106.6 138.0,109.6 118.1,127.9 123.5,154.4 100.0,141.0 76.5,154.4 81.9,127.9 62.0,109.6 88.8,106.6" fill="url(#j)" stroke="url(#j)" stroke-width="9" stroke-linejoin="round"/>
+<polygon points="100.0,82.0 111.2,106.6 138.0,109.6 118.1,127.9 123.5,154.4 100.0,141.0 76.5,154.4 81.9,127.9 62.0,109.6 88.8,106.6" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" opacity=".8"/>
+<polygon points="152.0,88.0 156.7,97.5 167.2,99.1 159.6,106.5 161.4,116.9 152.0,112.0 142.6,116.9 144.4,106.5 136.8,99.1 147.3,97.5" fill="url(#j)" stroke="url(#j)" stroke-width="5" stroke-linejoin="round"/>
+<polygon points="54.0,131.0 57.5,139.1 66.4,140.0 59.7,145.9 61.6,154.5 54.0,150.0 46.4,154.5 48.3,145.9 41.6,140.0 50.5,139.1" fill="url(#j)" stroke="url(#j)" stroke-width="4" stroke-linejoin="round"/>
+<path d="M84 104 Q90 94 100 90" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none"/></svg>

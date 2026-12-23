@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><defs>
+<linearGradient id="e" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc9dc" stop-opacity=".95"/><stop offset="1" stop-color="#f49bbd"/></linearGradient>
+<linearGradient id="c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6f9"/><stop offset="1" stop-color="#ffe3ec"/></linearGradient>
+<radialGradient id="h" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffe9f0"/><stop offset=".5" stop-color="#ff7fa8"/><stop offset="1" stop-color="#d94f7e"/></radialGradient></defs>
+<g transform="rotate(-8 100 110)">
+<rect x="22" y="80" width="156" height="100" rx="12" fill="#f28db2"/>
+<rect x="40" y="30" width="120" height="110" rx="8" fill="url(#c)" stroke="#f2b6cb" stroke-width="2"/>
+<text x="100" y="62" text-anchor="middle" font-family="'Dancing Script','Caveat',cursive" font-size="17" fill="#d46a91">just a little</text>
+<text x="100" y="84" text-anchor="middle" font-family="'Dancing Script','Caveat',cursive" font-size="17" fill="#d46a91">happiness ♡</text>
+<path d="M22 92 L100 140 L178 92 V168 q0 12 -12 12 H34 q-12 0 -12 -12z" fill="url(#e)" stroke="#e0789f" stroke-width="2" stroke-linejoin="round"/>
+<path d="M22 180 L84 128 M178 180 L116 128" stroke="#fff" stroke-opacity=".6" stroke-width="3"/>
+<path d="M100.0 153.6 C90.4 147.2 84.0 141.6 85.9 134.4 C87.8 127.2 96.8 126.4 100.0 132.8 C103.2 126.4 112.2 127.2 114.1 134.4 C116.0 141.6 109.6 147.2 100.0 153.6 Z" fill="url(#h)" stroke="#fff" stroke-width="2"/>
+<path d="M150.0 162.8 C145.2 159.6 142.0 156.8 143.0 153.2 C143.9 149.6 148.4 149.2 150.0 152.4 C151.6 149.2 156.1 149.6 157.0 153.2 C158.0 156.8 154.8 159.6 150.0 162.8 Z" fill="#ff8fb3" opacity=".8"/><path d="M50.0 159.9 C45.8 157.2 43.0 154.7 43.8 151.6 C44.7 148.4 48.6 148.1 50.0 150.8 C51.4 148.1 55.3 148.4 56.2 151.6 C57.0 154.7 54.2 157.2 50.0 159.9 Z" fill="#ff8fb3" opacity=".8"/>
+<path d="M30 100 v50" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".6"/></g></svg>

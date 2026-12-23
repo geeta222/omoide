@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from .config import get_settings
 from .db import Base, SessionLocal, add_missing_columns, engine
 from .hub import Hub, LocalBroker, RedisBroker
-from .routers import auth, books, keys, live, pages, passkeys, quotes, shares
+from .routers import auth, books, keys, live, pages, passkeys, quotes, shares, stickers
 from .seed import seed_quotes
 
 
@@ -65,6 +65,7 @@ for r in (
     keys.router,
     passkeys.router,
     live.router,
+    stickers.router,
     quotes.router,
 ):
     api.include_router(r)

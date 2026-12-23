@@ -6,6 +6,8 @@ from pathlib import Path
 _tmp = Path(tempfile.mkdtemp()) / "test.db"
 os.environ["OMOIDE_DATABASE_URL"] = f"sqlite:///{_tmp.as_posix()}"
 os.environ["OMOIDE_MAX_SNAPSHOT_BYTES"] = "1024"
+os.environ["OMOIDE_MAX_STICKER_BYTES"] = "4096"
+os.environ["OMOIDE_MAX_STICKERS"] = "3"
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

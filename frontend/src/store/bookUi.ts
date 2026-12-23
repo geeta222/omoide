@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { Author } from '../lib/authorship'
 import type { FontId } from '../lib/api'
+import type { InkTool } from '../lib/ink'
 
 interface BookUiState {
   /** The page the style panel edits (last one you touched, or the visible one). */
@@ -24,6 +25,15 @@ interface BookUiState {
   /** The laser pen is out: dragging on a page draws a fading line instead of selecting text. */
   laserOn: boolean
   setLaserOn: (on: boolean) => void
+  /** The drawing tool in your hand (null: writing). Only one of pen, laser and writing at a time. */
+  drawTool: InkTool | null
+  setDrawTool: (tool: InkTool | null) => void
+  /** The sticker you last tapped (shows its handles), as "pageId/stickerId". */
+  selectedSticker: string | null
+  setSelectedSticker: (id: string | null) => void
+  /** A picture waiting in the cut-out editor, and the page it's going on. */
+  cutout: { file: Blob; pageId: string } | null
+  setCutout: (cutout: BookUiState['cutout']) => void
   setBookAccess: (canAddPages: boolean, pageOrder: string[]) => void
   setAuthors: (pageId: string, authors: Author[]) => void
   setCarry: (carry: BookUiState['carry']) => void
@@ -47,7 +57,13 @@ export const useBookUi = create<BookUiState>()((set) => ({
   pageOrder: [],
   authors: {},
   laserOn: false,
-  setLaserOn: (laserOn) => set({ laserOn }),
+  setLaserOn: (laserOn) => set(laserOn ? { laserOn, drawTool: null } : { laserOn }),
+  drawTool: null,
+  setDrawTool: (drawTool) => set(drawTool ? { drawTool, laserOn: false, selectedSticker: null } : { drawTool }),
+  selectedSticker: null,
+  setSelectedSticker: (selectedSticker) => set({ selectedSticker }),
+  cutout: null,
+  setCutout: (cutout) => set({ cutout }),
   setBookAccess: (canAddPages, pageOrder) => set({ canAddPages, pageOrder }),
   setAuthors: (pageId, authors) =>
     set((s) => {

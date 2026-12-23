@@ -315,6 +315,26 @@ class AcceptOut(BaseModel):
     page_id: uuid.UUID | None
 
 
+# ---------- stickers ----------
+class StickerIn(BaseModel):
+    digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+    width: int = Field(ge=1, le=4096)
+    height: int = Field(ge=1, le=4096)
+    locked_key: str = Field(min_length=16, max_length=200)
+
+
+class StickerOut(ORM):
+    id: uuid.UUID
+    digest: str
+    width: int
+    height: int
+    locked_key: str
+    size: int
+    created_at: datetime
+    # False: send the picture with PUT /stickers/{id}/image before using it.
+    uploaded: bool
+
+
 # ---------- quotes ----------
 class QuoteOut(ORM):
     id: int

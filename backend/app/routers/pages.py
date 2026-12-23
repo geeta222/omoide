@@ -129,17 +129,17 @@ def read_snapshot(
     return Response(content=page.snapshot, media_type=YJS_MEDIA_TYPE, headers=headers)
 
 
-async def read_body(request: Request, limit: int) -> bytes:
+async def read_body(request: Request, limit: int, what: str = "Page") -> bytes:
     declared = request.headers.get("content-length")
     if declared and declared.isdigit() and int(declared) > limit:
-        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Page is too large")
+        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, f"{what} is too large")
     body = bytearray()
     async for chunk in request.stream():
         body.extend(chunk)
         if len(body) > limit:
-            raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Page is too large")
+            raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, f"{what} is too large")
     if not body:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Empty snapshot")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"{what} is empty")
     return bytes(body)
 
 

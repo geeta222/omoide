@@ -13,7 +13,7 @@
 --    page_updates        live edits to a page (Yjs updates, encrypted)
 --    shares              who can see a book or page, and their access
 --    invites             invite links
---    user_stickers       each user's sticker collection
+--    stickers            encrypted sticker pictures and each user's tray
 --    quotes              quotes for reminders
 --    push_subscriptions  devices that get push notifications
 -- =====================================================================
@@ -147,15 +147,25 @@ create table public.invites (
 
 
 -- ---------------------------------------------------------------------
--- 8. USER STICKERS: each user's sticker collection
---    The image is saved in Storage as  stickers/<hash>.webp
---    Same image = same hash = stored only once.
+-- 8. STICKERS: pictures people turned into stickers (Milestone 2)
+--    Each picture is encrypted in the browser with its own random key.
+--    The key travels inside the (encrypted) page where the sticker is used,
+--    and in the uploader's tray, locked with a key only they can derive.
+--    digest = HMAC of the picture with the uploader's own secret: the same
+--    picture is stored once per person, and the server learns nothing from it.
 -- ---------------------------------------------------------------------
-create table public.user_stickers (
-  user_id     uuid not null references public.profiles(id) on delete cascade,
-  hash        text not null,                     -- SHA-256 of the image
+create table public.stickers (
+  id          uuid primary key default gen_random_uuid(),
+  owner_id    uuid not null references public.profiles(id) on delete cascade,
+  digest      text not null,
+  width       int  not null,
+  height      int  not null,
+  locked_key  text not null,                     -- the picture's key, locked for the owner's tray
+  data        bytea,                             -- 0xE1 envelope; null until the upload finishes
+  size        int  not null default 0,
+  in_tray     boolean not null default true,     -- shown in "My stickers"
   created_at  timestamptz not null default now(),
-  primary key (user_id, hash)
+  unique (owner_id, digest)
 );
 
 
@@ -267,7 +277,7 @@ alter table public.pages              enable row level security;
 alter table public.page_updates       enable row level security;
 alter table public.shares             enable row level security;
 alter table public.invites            enable row level security;
-alter table public.user_stickers      enable row level security;
+alter table public.stickers           enable row level security;
 alter table public.quotes             enable row level security;
 alter table public.push_subscriptions enable row level security;
 
@@ -368,11 +378,14 @@ create policy "invites: owner manages" on public.invites
   );
 
 
--- USER STICKERS: only your own collection
-create policy "stickers: own" on public.user_stickers
+-- STICKERS: your own tray; any signed-in person may read a picture by id
+-- (it's encrypted; the key is only inside the pages that use it)
+create policy "stickers: own" on public.stickers
   for all to authenticated
-  using (user_id = (select auth.uid()))
-  with check (user_id = (select auth.uid()));
+  using (owner_id = (select auth.uid()))
+  with check (owner_id = (select auth.uid()));
+create policy "stickers: read by id" on public.stickers
+  for select to authenticated using (true);
 
 
 -- QUOTES: everyone logged in can read (add quotes from the dashboard)
@@ -388,10 +401,10 @@ create policy "push: own" on public.push_subscriptions
 
 
 -- =====================================================================
---  STORAGE: bucket for sticker images (files named <hash>.webp)
---  Public read, so friends can see stickers on shared pages.
---  Uploads go through FastAPI (signed upload URLs), so no upload policy here.
+--  STORAGE: bucket for sticker pictures (Milestone 6, when the bytes move
+--  out of the database). Files are already encrypted, so they can be served
+--  as they are. Uploads go through FastAPI (signed upload URLs).
 -- =====================================================================
 insert into storage.buckets (id, name, public)
-values ('stickers', 'stickers', true)
+values ('stickers', 'stickers', false)
 on conflict (id) do nothing;
