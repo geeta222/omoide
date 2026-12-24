@@ -257,6 +257,12 @@ Several backgrounds double as covers, cropped with a focal point per cover. The 
 **What:** A slider (0 to 80%) blurs the background and lays the theme colour over it, so the page and buttons stand out. Over a picture, the top and bottom bars get a frosted strip.
 "Your own picture" is resized in the browser (at most 2400px, re-encoded as JPEG, which also drops location data). It is stored only in this device's IndexedDB and deleted on sign-out.
 **Why local only:** There's no picture storage until Milestone 2, and a personal photo shouldn't go to the server just to be a background. On another device, "own" without a picture simply shows the theme colours.
+
+### Your own picture as a cover
+**What:** Decorate → Cover ends with "Your picture". Unlike the background, it's stored on the server (`book_covers`), encrypted in the browser, so it shows on all your devices and to friends who have the whole diary. Someone with only some pages, or looking at an invite, sees the theme's cover.
+**How:** The picture is shrunk (1400px, JPEG, no location data) and sealed with its own random key. That key is kept twice: locked with the book key, and with the owner's public key. After a friend is removed and the book key changes, the owner's browser locks the picture's key again with the new one (`ownerUpkeep`).
+**Why not local only:** A cover is part of the diary. It would look different on each device, and friends would never see it.
+
 **Note:** The old-database helper now quotes text defaults (`DEFAULT 'theme'`). Without the quotes, adding the new columns to an existing database would have failed.
 
 ## Fix: live writing paused after a key change (CI failures)

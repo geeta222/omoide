@@ -116,6 +116,27 @@ class Book(Base):
     shares: Mapped[list["Share"]] = relationship(back_populates="book", cascade="all, delete-orphan")
 
 
+class BookCover(Base):
+    """The owner's own picture as a diary's cover. Encrypted in their browser before upload.
+
+    The picture has its own random key, kept twice: locked with the book key (for everyone who
+    holds it: the owner and whole-book friends) and with the owner's public key, so the owner's
+    browser can lock it again after the book key changes.
+    """
+
+    __tablename__ = "book_covers"
+
+    book_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("books.id", ondelete="CASCADE"), primary_key=True)
+    # New for every picture, so browsers can keep a picture for good.
+    picture_id: Mapped[uuid.UUID] = mapped_column(Uuid, default=uuid.uuid4)
+    owner_key: Mapped[str] = mapped_column(Text)
+    book_key: Mapped[str] = mapped_column(Text)
+    # Which book key ``book_key`` is locked with.
+    key_version: Mapped[int] = mapped_column(Integer)
+    # 0xE1 envelope (see envelope.py), JPEG inside.
+    data: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
+
+
 class Page(Base):
     __tablename__ = "pages"
     __table_args__ = (Index("ix_pages_book_position", "book_id", "position"),)

@@ -21,6 +21,7 @@ CoverId = Literal[
     "ocean",
     "denim",
     "gingham",
+    "own",  # the owner's picture (see OwnCoverIn)
 ]
 # What's behind the book while you write. "theme" = the theme's colours; "own" = a picture kept
 # only on that device (the server never sees it).
@@ -146,6 +147,25 @@ Access = Literal["read", "write"]
 Role = Literal["owner", "write", "read"]
 
 
+class OwnCoverKeyIn(BaseModel):
+    """The cover picture's key, locked with the current book key."""
+
+    key_version: int = Field(ge=1)
+    book_key: str = Field(min_length=1, max_length=2000)
+
+
+class OwnCoverIn(OwnCoverKeyIn):
+    owner_key: str = Field(min_length=1, max_length=2000)  # the same key, locked for the owner
+    data: str = Field(max_length=3_000_000)  # base64 of the sealed picture
+
+
+class OwnCoverOut(BaseModel):
+    id: uuid.UUID
+    key_version: int
+    book_key: str
+    owner_key: str | None = None  # (owner)
+
+
 class BookOut(ORM):
     id: uuid.UUID
     title: str
@@ -164,6 +184,8 @@ class BookOut(ORM):
     key_version: int = 0
     my_key: str | None = None
     needs_rekey: bool = False
+    # The owner's own cover picture, if there is one (it may not be the cover in use).
+    own_cover: OwnCoverOut | None = None
 
 
 class LockIn(BaseModel):

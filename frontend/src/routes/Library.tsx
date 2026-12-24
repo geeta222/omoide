@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { BookCover } from '../components/BookCover'
+import { BookCover, DiaryCover } from '../components/BookCover'
 import { CareNote } from '../components/CareNote'
 import { DiarySearch } from '../components/DiarySearch'
 import { ApiError, LOCKED, type Book, type CoverId, type ThemeId } from '../lib/api'
@@ -53,7 +53,7 @@ export function Library() {
         {own.map((b) => (
           <li key={b.id} className="group relative rise">
             <Link to={`/books/${b.id}`} className="block transition-transform hover:-translate-y-1 focus-visible:-translate-y-1">
-              <BookCover theme={getTheme(b.theme)} cover={b.cover} night={night} title={b.title} size="sm" locked={b.locked} />
+              <DiaryCover book={b} night={night} size="sm" locked={b.locked} />
             </Link>
             <div className="mt-2 flex items-start justify-between gap-2 px-1">
               <div className="min-w-0">
@@ -123,7 +123,7 @@ export function Library() {
             {shared.map((b) => (
               <li key={b.id} className="rise">
                 <Link to={`/books/${b.id}`} className="block transition-transform hover:-translate-y-1 focus-visible:-translate-y-1">
-                  <BookCover theme={getTheme(b.theme)} cover={b.cover} night={night} title={b.title} size="sm" />
+                  <DiaryCover book={b} night={night} size="sm" />
                 </Link>
                 <div className="mt-2 px-1">
                   <p className="truncate font-semibold">{b.title}</p>
@@ -191,7 +191,7 @@ function NewBookForm({ onDone }: { onDone: () => void }) {
       </div>
       <span className="font-semibold">Cover</span>
       <div role="radiogroup" aria-label="Cover" className="-mx-1 flex gap-2 overflow-x-auto px-1 pt-1 pb-2">
-        {COVERS.map((c) => (
+        {COVERS.filter((c) => c.id !== 'own').map((c) => (
           <button
             type="button"
             key={c.id}

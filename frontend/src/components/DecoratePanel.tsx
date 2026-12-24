@@ -2,8 +2,9 @@ import { Palette } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { BackdropId, Book } from '../lib/api'
 import { BACKDROPS, COVERS } from '../lib/decor'
-import { useUpdateBook, useUpdateSettings } from '../lib/hooks'
+import { useSetOwnCover, useUpdateBook, useUpdateSettings } from '../lib/hooks'
 import { forgetOwnBackdrop, saveOwnBackdrop, useOwnBackdrop } from '../lib/ownBackdrop'
+import { useOwnCover } from '../lib/ownCover'
 import { usePrefs } from '../store/prefs'
 import { getTheme } from '../themes'
 import { BookCover } from './BookCover'
@@ -70,6 +71,15 @@ function CoverTab({ book }: { book: Book }) {
   const night = usePrefs((s) => s.nightMode)
   const theme = getTheme(book.theme)
   const chosen = update.isPending ? update.variables?.cover : book.cover
+  const own = useOwnCover(book)
+  const setOwn = useSetOwnCover(book)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const error = setOwn.error ?? update.error
+
+  const upload = (file: File | undefined) => {
+    if (file) setOwn.mutate(file)
+    if (fileRef.current) fileRef.current.value = ''
+  }
   return (
     <>
       <p className="mb-3 text-xs text-muted">Everyone who can see this diary sees its cover on their shelf.</p>
@@ -80,17 +90,45 @@ function CoverTab({ book }: { book: Book }) {
             role="radio"
             aria-checked={chosen === c.id}
             aria-label={`${c.name} cover`}
-            onClick={() => update.mutate({ cover: c.id })}
+            disabled={setOwn.isPending}
+            onClick={() => (c.id === 'own' && !book.own_cover ? fileRef.current?.click() : update.mutate({ cover: c.id }))}
             className={`rounded-xl p-1.5 text-center text-xs transition-colors hover:bg-bg2 ${
               chosen === c.id ? 'bg-bg2 ring-2 ring-accent' : ''
             }`}
           >
-            <BookCover theme={theme} cover={c.id} night={night} title={book.title} size="xs" />
-            <span className="mt-1.5 block truncate">{c.name}</span>
+            {c.id === 'own' && !own ? (
+              <span className="grid aspect-[3/4] place-items-center rounded-lg border border-dashed border-border text-lg text-muted" aria-hidden>
+                +
+              </span>
+            ) : (
+              <BookCover theme={theme} cover={c.id} picture={own} night={night} title={book.title} size="xs" />
+            )}
+            <span className="mt-1.5 block truncate">{c.id === 'own' && setOwn.isPending ? 'Saving…' : c.name}</span>
           </button>
         ))}
       </div>
-      {update.isError && <p className="mt-2 text-xs text-accent">Couldn’t change the cover. {update.error.message}</p>}
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        aria-label="Choose your own cover picture"
+        onChange={(e) => upload(e.target.files?.[0])}
+      />
+      {error && <p className="mt-2 text-xs text-accent">Couldn’t change the cover. {error.message}</p>}
+      {book.own_cover && (
+        <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-3 text-xs text-muted">
+          <span>Encrypted. Friends who have the whole diary see it too.</span>
+          <span className="flex shrink-0 gap-1">
+            <button className="btn btn-ghost py-1 text-xs" disabled={setOwn.isPending} onClick={() => fileRef.current?.click()}>
+              Change
+            </button>
+            <button className="btn btn-ghost py-1 text-xs" disabled={setOwn.isPending} onClick={() => setOwn.mutate(null)}>
+              Remove
+            </button>
+          </span>
+        </div>
+      )}
     </>
   )
 }

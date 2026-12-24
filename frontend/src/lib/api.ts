@@ -20,6 +20,7 @@ export type CoverId =
   | 'ocean'
   | 'denim'
   | 'gingham'
+  | 'own'
 export type BackdropId =
   | 'theme'
   | 'starry-night'
@@ -74,6 +75,8 @@ export interface Book {
   /** The book key, locked for you. */
   my_key: string | null
   needs_rekey: boolean
+  /** The owner's own cover picture, if there is one (sealed; see ownCover.ts). */
+  own_cover?: { id: string; key_version: number; book_key: string; owner_key: string | null } | null
 }
 
 export interface Page {

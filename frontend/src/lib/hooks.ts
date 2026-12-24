@@ -20,6 +20,7 @@ import {
 import { forgetBook, forgetPage } from './ai/moodIndex'
 import { localToday, styleOf } from './dates'
 import { newBookKey, newPageKeys } from './keys'
+import { removeOwnCover, saveOwnCover } from './ownCover'
 import { dropPageDoc, getPageDoc, presenceOn, subscribe, subscribeAll } from './pageDocs'
 import { keyForMe, makeInvite } from './sharing'
 
@@ -82,6 +83,18 @@ export function useUpdateBook(id: string) {
       api<Book>(`/books/${id}`, { method: 'PATCH', json: patch }),
     onSuccess: (book) => {
       qc.setQueryData(keys.book(id), book)
+      void qc.invalidateQueries({ queryKey: keys.books, exact: true })
+    },
+  })
+}
+
+/** Your own picture as the diary's cover (null takes it away). */
+export function useSetOwnCover(book: Book) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (file: File | null) => (file ? saveOwnCover(book, file) : removeOwnCover(book)),
+    onSuccess: (updated) => {
+      qc.setQueryData(keys.book(book.id), updated)
       void qc.invalidateQueries({ queryKey: keys.books, exact: true })
     },
   })

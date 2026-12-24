@@ -6,6 +6,7 @@ import { forgetIndex } from '../lib/ai/moodIndex'
 import { useMe, useUpdateSettings } from '../lib/hooks'
 import { forgetKeys, useKeys } from '../lib/keys'
 import { forgetOwnBackdrop } from '../lib/ownBackdrop'
+import { forgetOwnCovers } from '../lib/ownCover'
 import { forgetStickers } from '../lib/stickers'
 import { dropAll, flushAll } from '../lib/pageDocs'
 import { useAuth } from '../store/auth'
@@ -95,6 +96,7 @@ export function SettingsMenu() {
     await dropAll(true)
     await forgetKeys()
     await forgetOwnBackdrop()
+    forgetOwnCovers()
     await forgetStickers()
     await forgetIndex()
     usePrefs.getState().setAiOn(false)

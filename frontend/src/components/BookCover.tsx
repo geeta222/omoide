@@ -1,6 +1,8 @@
 import type { CSSProperties } from 'react'
+import type { Book } from '../lib/api'
 import { getCover } from '../lib/decor'
-import { themeStyle, type ThemeConfig } from '../themes'
+import { useOwnCover } from '../lib/ownCover'
+import { getTheme, themeStyle, type ThemeConfig } from '../themes'
 
 interface Props {
   theme: ThemeConfig
@@ -8,14 +10,24 @@ interface Props {
   title: string
   /** A cover from the collection (lib/decor.ts). Missing or "theme" = the theme's own cover. */
   cover?: string
+  /** For the "own" cover: the picture. Without it, the theme's cover shows. */
+  picture?: string | null
   size?: 'xs' | 'sm' | 'lg'
   className?: string
   locked?: boolean
 }
 
+/** The cover of a diary you can see, with its owner's own picture if it has one. */
+export function DiaryCover({ book, ...rest }: { book: Book } & Pick<Props, 'night' | 'size' | 'className' | 'locked'>) {
+  const picture = useOwnCover(book)
+  return <BookCover theme={getTheme(book.theme)} cover={book.cover} picture={picture} title={book.title} {...rest} />
+}
+
 /** The front of a diary book. Colours come from the book's theme, or from its chosen cover. */
-export function BookCover({ theme, night, title, cover, size = 'lg', className = '', locked = false }: Props) {
-  const def = getCover(cover)
+export function BookCover({ theme, night, title, cover, picture, size = 'lg', className = '', locked = false }: Props) {
+  const chosen = getCover(cover)
+  const own = chosen.id === 'own'
+  const def = own ? (picture ? { ...chosen, image: picture } : getCover('theme')) : chosen
   const big = size === 'lg'
   const tiny = size === 'xs'
   const style = {

@@ -22,7 +22,7 @@ import {
   X,
 } from "lucide-react";
 import { Backdrop, useBackdropImage } from "../components/Backdrop";
-import { BookCover } from "../components/BookCover";
+import { DiaryCover } from "../components/BookCover";
 import { CutoutEditor } from "../components/CutoutEditor";
 import { DecoratePanel } from "../components/DecoratePanel";
 import { DiarySettings } from "../components/DiarySettings";
@@ -57,11 +57,12 @@ import { useKeys } from "../lib/keys";
 import { binPage } from "../lib/sheets";
 import { settleShown, stopWaiting } from "../lib/pageFlow";
 import { dropPageDoc, flushAll, setNearPages } from "../lib/pageDocs";
+import { coverNeedsRelock } from "../lib/ownCover";
 import { ownerUpkeep } from "../lib/sharing";
 import { useBookUi } from "../store/bookUi";
 import { useLocks } from "../store/locks";
 import { usePrefs } from "../store/prefs";
-import { getTheme, THEME_LIST } from "../themes";
+import { THEME_LIST } from "../themes";
 import { useCalm } from "../useCalm";
 import { ThemeParticles } from "../components/FallingParticles";
 
@@ -204,7 +205,6 @@ export function BookRoute() {
   const evening = useRef(false);
   const [stageRef, stage] = useBoxSize(phase === "open" || phase === "closing");
 
-  const theme = getTheme(book.data?.theme);
   const list = pages.data ?? [];
   const pageIds = list.map((p) => p.id);
   const owner = book.data?.role === "owner";
@@ -287,6 +287,7 @@ export function BookRoute() {
     const needed =
       bookRow.key_version === 0 ||
       bookRow.needs_rekey ||
+      coverNeedsRelock(bookRow) ||
       pageRows.some((p) => p.key_version === 0 || p.needs_rekey);
     if (!needed && upkeepRun === 0) return;
     const state = upkeep.current;
@@ -636,11 +637,9 @@ export function BookRoute() {
         >
           <div className="cover-first-page" />
           <div className={`cover-swing relative ${swung ? "is-open" : ""}`}>
-            <BookCover
-              theme={theme}
-              cover={book.data.cover}
+            <DiaryCover
+              book={book.data}
               night={night}
-              title={book.data.title}
               locked={book.data.locked && !unlocked}
             />
           </div>

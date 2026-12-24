@@ -24,6 +24,7 @@ import {
   toB64Url,
 } from './crypto'
 import { bookKey, ensureBookKey, lockForFriend, pageKey, rememberPageKey, useKeys } from './keys'
+import { coverNeedsRelock, relockOwnCover } from './ownCover'
 
 // ---------- invite links ----------
 export async function makeInvite(
@@ -206,6 +207,10 @@ export async function ownerUpkeep(
       await rekeyPage(page, book, shares)
       changed = true
     }
+  }
+  if (coverNeedsRelock(book)) {
+    await relockOwnCover(book)
+    changed = true
   }
   if (changed) ({ book, pages } = await reload())
 

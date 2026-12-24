@@ -1,4 +1,4 @@
-import { Share2 } from 'lucide-react'
+import { Users } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { Access, Book, Page, Share } from '../lib/api'
 import { useChangeAccess, useCreateInvite, useInvites, useRemoveShare, useRevokeInvite, useShares } from '../lib/hooks'
@@ -50,7 +50,7 @@ export function SharePanel({
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
       >
-        <Share2 size={18} aria-hidden />
+        <Users size={18} aria-hidden />
       </button>
       {open && (
         <div data-keep-open className="tool-pop rise absolute top-full left-0 z-40 mt-2 max-h-[80dvh] w-[min(94vw,24rem)] space-y-4 overflow-y-auto rounded-2xl border border-border bg-paper p-4 text-sm shadow-xl">

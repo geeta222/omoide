@@ -49,6 +49,7 @@ export const COVERS: CoverDef[] = [
     label: 'middle',
     spine: '#2c4f80',
   },
+  { id: 'own', name: 'Your picture', label: 'middle', spine: '' }, // the picture: lib/ownCover.ts
 ]
 
 export function getCover(id: string | undefined): CoverDef {

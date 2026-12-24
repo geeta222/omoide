@@ -18,7 +18,13 @@ async function signUp(page: Page) {
 
 /** What sticks out of the screen, or is cut off with no way to scroll to it. */
 async function problems(menu: Locator, name: string) {
-  await menu.page().waitForTimeout(450) // opening animation
+  await menu.page().waitForTimeout(100)
+  // Wait for it (and whatever it sits in) to finish opening.
+  await menu.evaluate(async (el) => {
+    const moving: Animation[] = []
+    for (let n: Element | null = el; n; n = n.parentElement) moving.push(...n.getAnimations())
+    await Promise.all(moving.map((a) => a.finished.catch(() => {})))
+  })
   if (SHOTS) await menu.page().screenshot({ path: `${SHOTS}/${menu.page().viewportSize()!.width}-${name}.png` })
   return menu.evaluate((el, name) => {
     const r = el.getBoundingClientRect()

@@ -5,13 +5,14 @@ import uuid
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
 from sqlalchemy import delete, func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, undefer
 
 from ..access import get_book, lock_applies, unlock_header
+from ..config import get_settings
 from ..db import get_db
-from ..envelope import BadEnvelope, check
+from ..envelope import SEALED, BadEnvelope, check
 from ..hub import Hub
-from ..models import Book, Invite, Page, PageUpdate, Share, User, utcnow
+from ..models import Book, BookCover, Invite, Page, PageUpdate, Share, User, utcnow
 from ..schemas import (
     BookIn,
     BookKeyIn,
@@ -19,6 +20,9 @@ from ..schemas import (
     BookPatch,
     BookRekeyIn,
     LockIn,
+    OwnCoverIn,
+    OwnCoverKeyIn,
+    OwnCoverOut,
     PageRekeyIn,
     UnlockIn,
     UnlockOut,
@@ -42,6 +46,14 @@ def book_out(db: Session, book: Book, user: User) -> BookOut:
     """The book as this user sees it: their role, their copy of the key, what they can count."""
     out = BookOut.model_validate(book)
     out.key_version = book.key_version
+    cover = db.get(BookCover, book.id)
+    if cover:
+        out.own_cover = OwnCoverOut(
+            id=cover.picture_id,
+            key_version=cover.key_version,
+            book_key=cover.book_key,
+            owner_key=cover.owner_key if book.owner_id == user.id else None,
+        )
     if book.owner_id == user.id:
         out.role = "owner"
         out.locked = lock_applies(book, user.id)
@@ -81,6 +93,8 @@ def list_books(user: User = Depends(current_user), db: Session = Depends(get_db)
 
 @router.post("", response_model=BookOut, status_code=status.HTTP_201_CREATED)
 def create_book(body: BookIn, user: User = Depends(current_user), db: Session = Depends(get_db)) -> BookOut:
+    if body.cover == "own":
+        raise HTTPException(status.HTTP_409_CONFLICT, "Add your own cover picture after making the diary")
     book = Book(owner_id=user.id, title=body.title.strip(), theme=body.theme, cover=body.cover)
     if body.code:
         book.lock_hash = hash_password(body.code)
@@ -103,6 +117,8 @@ def update_book(
 ) -> BookOut:
     """Rename a diary, or change its theme or cover. Works while locked: all show on the shelf anyway."""
     book = get_book(db, book_id, user, need="owner")
+    if body.cover == "own" and db.get(BookCover, book.id) is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Add your own cover picture first")
     for field, value in body.model_dump(exclude_unset=True, exclude_none=True).items():
         setattr(book, field, value.strip() if isinstance(value, str) and field == "title" else value)
     db.commit()
@@ -125,6 +141,84 @@ def delete_book(
     db.commit()
     background.add_task(hub.pages_gone, page_ids)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ---------- the owner's own cover picture ----------
+
+
+@router.put("/{book_id}/own-cover", response_model=BookOut)
+def set_own_cover(
+    book_id: uuid.UUID, body: OwnCoverIn, user: User = Depends(current_user), db: Session = Depends(get_db)
+) -> BookOut:
+    """Store a picture (sealed in the owner's browser) and use it as the cover."""
+    book = get_book(db, book_id, user, need="owner")
+    if body.key_version != book.key_version:
+        raise HTTPException(status.HTTP_409_CONFLICT, "The book key changed meanwhile. Reload and try again.")
+    data = decode_b64(body.data)
+    if len(data) > get_settings().max_sticker_bytes:
+        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "That picture is too large")
+    if len(data) < 1 + 4 + 12 + 16 or data[0] != SEALED:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Cover pictures must be encrypted")
+    cover = db.get(BookCover, book.id)
+    if cover is None:
+        cover = BookCover(book_id=book.id)
+        db.add(cover)
+    cover.picture_id = uuid.uuid4()
+    cover.owner_key, cover.book_key, cover.key_version = body.owner_key, body.book_key, body.key_version
+    cover.data = data
+    book.cover = "own"
+    db.commit()
+    return book_out(db, book, user)
+
+
+@router.put("/{book_id}/own-cover/key", response_model=BookOut)
+def relock_own_cover(
+    book_id: uuid.UUID, body: OwnCoverKeyIn, user: User = Depends(current_user), db: Session = Depends(get_db)
+) -> BookOut:
+    """After the book key changed: the same picture key, locked with the new one."""
+    book = get_book(db, book_id, user, need="owner")
+    cover = db.get(BookCover, book.id)
+    if cover is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
+    if body.key_version != book.key_version:
+        raise HTTPException(status.HTTP_409_CONFLICT, "The book key changed meanwhile. Reload and try again.")
+    cover.book_key, cover.key_version = body.book_key, body.key_version
+    db.commit()
+    return book_out(db, book, user)
+
+
+@router.get("/{book_id}/own-cover/{picture_id}")
+def read_own_cover(
+    book_id: uuid.UUID, picture_id: uuid.UUID, user: User = Depends(current_user), db: Session = Depends(get_db)
+) -> Response:
+    """Works while locked, like the title: covers show on the shelf anyway."""
+    get_book(db, book_id, user)
+    cover = db.scalar(
+        select(BookCover)
+        .options(undefer(BookCover.data))
+        .where(BookCover.book_id == book_id, BookCover.picture_id == picture_id)
+    )
+    if cover is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
+    return Response(
+        content=cover.data,
+        media_type="application/octet-stream",
+        headers={"Cache-Control": "private, max-age=31536000, immutable"},
+    )
+
+
+@router.delete("/{book_id}/own-cover", response_model=BookOut)
+def remove_own_cover(
+    book_id: uuid.UUID, user: User = Depends(current_user), db: Session = Depends(get_db)
+) -> BookOut:
+    book = get_book(db, book_id, user, need="owner")
+    cover = db.get(BookCover, book.id)
+    if cover is not None:
+        db.delete(cover)
+    if book.cover == "own":
+        book.cover = "theme"
+    db.commit()
+    return book_out(db, book, user)
 
 
 # ---------- lock code ----------
