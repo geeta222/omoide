@@ -4,7 +4,6 @@ import CollaborationCaret from '@tiptap/extension-collaboration-caret'
 import Placeholder from '@tiptap/extension-placeholder'
 import { TextStyle } from '@tiptap/extension-text-style'
 import type { Transaction } from '@tiptap/pm/state'
-import { ReplaceStep } from '@tiptap/pm/transform'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { ySyncPluginKey } from '@tiptap/y-tiptap'
@@ -13,11 +12,12 @@ import type { Awareness } from 'y-protocols/awareness'
 import type * as Y from 'yjs'
 import { AuthorMark, Authorship, authorsIn } from '../lib/authorship'
 import { recentMood } from '../lib/ai/moodIndex'
-import { registerEditor } from '../lib/editors'
+import { editorFor, registerEditor } from '../lib/editors'
 import { promptFor } from '../lib/ai/prompts'
 import { usePageDoc } from '../lib/hooks'
 import { getLocalUser, retryLoad } from '../lib/pageDocs'
-import { fillAtEnd, isOverflowing, SKIP_FIT, takeTrailingWord } from '../lib/pageFit'
+import { isOverflowing, SKIP_FIT } from '../lib/pageFit'
+import { arrowAcross, canFlowOn, isWaiting, PageFlow, settle, settleShown, stopWaiting, takeCursor } from '../lib/pageFlow'
 import { LetterStyle } from '../lib/textStyle'
 import { useBookUi } from '../store/bookUi'
 
@@ -52,19 +52,14 @@ export function PageEditor({ pageId, index }: { pageId: string; index: number })
 }
 
 /**
- * A change made the page's writing taller than the page. Undo just that change, then:
- * - writing at the end of the page: keep what fits here and carry the rest (with the
- *   unfinished word) to the next page, like turning to a new sheet of paper;
- * - writing in the middle: there's no room to push text down, so say the page is full.
+ * A change made the page's writing taller than the page: what doesn't fit moves to the next
+ * page (see pageFlow.ts). If there's nowhere for it to go (a page shared on its own, say),
+ * undo the change and say the page is full.
  */
 function handleOverflow(editor: Editor, tr: Transaction, pageId: string) {
   if (tr.getMeta(SKIP_FIT) || tr.getMeta(ySyncPluginKey)?.isChangeOrigin || editor.view.composing) return
   if (!isOverflowing(editor)) return
-
-  const inserted = tr.steps
-    .map((s) => (s instanceof ReplaceStep ? s.slice.content.textBetween(0, s.slice.content.size, '\n', '\n') : ''))
-    .join('')
-  const atEnd = tr.selection.empty && tr.selection.head >= tr.doc.content.size - 1
+  if (canFlowOn(pageId)) return settle(pageId, true)
 
   try {
     const undo = editor.state.tr
@@ -74,35 +69,15 @@ function handleOverflow(editor: Editor, tr: Transaction, pageId: string) {
   } catch {
     return // couldn't undo cleanly: leave it, the page becomes scrollable instead
   }
-
-  const { setCarry, showNotice, canAddPages, pageOrder } = useBookUi.getState()
-  const isLast = pageOrder[pageOrder.length - 1] === pageId
-  // Can't carry on: in the middle of the page, or on the last page you're allowed to write.
-  if (!atEnd || (isLast && !canAddPages)) {
-    showNotice(pageId, 'This page is full')
-    return
-  }
-  // Carry a half-typed word over whole, instead of splitting it across pages.
-  const carriedWord = /^\S/.test(inserted) ? takeTrailingWord(editor) : ''
-  const rest = carriedWord ? `${carriedWord}${inserted}` : fillAtEnd(editor, inserted)
-  setCarry({ fromPageId: pageId, text: rest })
+  useBookUi.getState().showNotice(pageId, 'This page is full')
 }
 
-/**
- * Between "this page is full" and the cursor landing on the next page there's a short gap
- * (maybe a page turn). Anything typed on the full page in that gap belongs on the next one.
- */
-function redirectTyping(pageId: string, text: string): boolean {
-  const s = useBookUi.getState()
-  if (s.carry?.fromPageId === pageId) {
-    s.setCarry({ ...s.carry, text: s.carry.text + text })
-    return true
-  }
-  if (s.pending?.from === pageId) {
-    s.setPending({ ...s.pending, text: s.pending.text + text })
-    return true
-  }
-  return false
+/** While the cursor is on its way to another page, anything typed belongs there. */
+function redirectTyping(text: string): boolean {
+  const { pending, patchPending } = useBookUi.getState()
+  if (!pending) return false
+  patchPending({ text: pending.text + text })
+  return true
 }
 
 /** The first picture on the clipboard, if any (a copied image, not a copied web page). */
@@ -141,7 +116,7 @@ function BoundEditor({ pageId, doc, awareness, readOnly, placeholder }: BoundPro
       extensions: [
         // Yjs keeps its own undo history, and it only tracks *your* changes: undo never
         // removes a friend's writing. So TipTap's own history is off.
-        StarterKit.configure({ undoRedo: false, codeBlock: false, code: false, horizontalRule: false, link: false }),
+        StarterKit.configure({ undoRedo: false, codeBlock: false, code: false, horizontalRule: false, link: false, trailingNode: false }),
         Collaboration.configure({ document: doc, field: 'body' }),
         CollaborationCaret.configure({
           provider: { awareness },
@@ -152,14 +127,19 @@ function BoundEditor({ pageId, doc, awareness, readOnly, placeholder }: BoundPro
         // Colour and size for any letters (bold, italic and underline come with StarterKit).
         TextStyle,
         LetterStyle,
+        PageFlow,
         AuthorMark,
         Authorship.configure({ author: getLocalUser }),
         Placeholder.configure({ placeholder: readOnly ? '' : placeholder }),
       ],
       editorProps: {
         attributes: { class: 'diary-text', 'aria-label': 'Diary page', spellcheck: 'true' },
-        handleTextInput: (_view, _from, _to, text) => redirectTyping(pageId, text),
-        handleKeyDown: (_view, e) => e.key === 'Enter' && !e.shiftKey && redirectTyping(pageId, '\n'),
+        handleTextInput: (_view, _from, _to, text) => redirectTyping(text),
+        handleKeyDown: (_view, e) => {
+          if (e.key === 'Enter' && !e.shiftKey) return redirectTyping('\n')
+          const me = editorFor(pageId)
+          return !!me && arrowAcross(me, pageId, e)
+        },
         // A pasted picture becomes a sticker (it opens in the cut-out editor first).
         handlePaste: (_view, e) => {
           const file = readOnly ? null : pictureIn(e.clipboardData)
@@ -174,7 +154,15 @@ function BoundEditor({ pageId, doc, awareness, readOnly, placeholder }: BoundPro
   )
 
   // The toolbar above the book styles the writing on the page you're on.
-  useEffect(() => (editor ? registerEditor(pageId, editor) : undefined), [editor, pageId])
+  useEffect(() => {
+    if (!editor) return
+    const unregister = registerEditor(pageId, editor)
+    const id = setTimeout(settleShown) // a full page may have been waiting for this one
+    return () => {
+      clearTimeout(id)
+      unregister()
+    }
+  }, [editor, pageId])
 
   // Read only can change while the page is open (the owner changed your access).
   useEffect(() => {
@@ -211,22 +199,37 @@ function BoundEditor({ pageId, doc, awareness, readOnly, placeholder }: BoundPro
     }
   }, [editor])
 
-  // This page is where carried-over writing continues: take it, and the cursor.
+  // The cursor arrives on this page.
   const pending = useBookUi((s) => (s.pending?.pageId === pageId && s.pending.ready ? s.pending : null))
   useEffect(() => {
     if (!editor || !pending) return
-    // Take focus first, then read the freshest text (keys typed during the page turn were
-    // appended to it), so not a single keystroke can land back on the full page.
-    // (TipTap's focus() waits a frame; ProseMirror's view.focus() is immediate.)
-    editor.commands.setTextSelection(editor.state.doc.content.size)
-    editor.view.focus()
-    const { setPending, setCarry, pending: latest } = useBookUi.getState()
-    const text = latest?.pageId === pageId ? latest.text : pending.text
-    setPending(null)
-    const rest = text ? fillAtEnd(editor, text) : ''
-    editor.commands.focus('end')
-    if (rest) setCarry({ fromPageId: pageId, text: rest }) // still more: keep going
+    if (isWaiting(pageId)) {
+      // Still too full: the writing (and the cursor) may have to go on to the next page first.
+      settleShown()
+      if (useBookUi.getState().pending !== pending) return
+      if (isWaiting(pageId)) {
+        const id = setTimeout(() => {
+          stopWaiting(pageId) // the next page won't open: carry on here
+          useBookUi.getState().patchPending({})
+        }, 6000)
+        return () => clearTimeout(id)
+      }
+    }
+    useBookUi.getState().setPending(null)
+    takeCursor(editor, pending.head, pending.text)
   }, [editor, pending, pageId])
+
+  // Phone keyboards compose whole words; check the page once a word is done.
+  useEffect(() => {
+    if (!editor) return
+    const dom = editor.view.dom
+    const done = () =>
+      setTimeout(() => {
+        if (!editor.isDestroyed && !editor.view.composing && isOverflowing(editor) && canFlowOn(pageId)) settle(pageId, true)
+      }, 30)
+    dom.addEventListener('compositionend', done)
+    return () => dom.removeEventListener('compositionend', done)
+  }, [editor, pageId])
 
   return <EditorContent editor={editor} className="min-h-full" />
 }

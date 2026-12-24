@@ -55,6 +55,7 @@ import {
 } from "../lib/hooks";
 import { useKeys } from "../lib/keys";
 import { binPage } from "../lib/sheets";
+import { settleShown, stopWaiting } from "../lib/pageFlow";
 import { dropPageDoc, flushAll, setNearPages } from "../lib/pageDocs";
 import { ownerUpkeep } from "../lib/sharing";
 import { useBookUi } from "../store/bookUi";
@@ -173,8 +174,8 @@ export function BookRoute() {
   const {
     activePageId,
     setActivePage,
-    carry,
-    setCarry,
+    adding,
+    setAdding,
     pending,
     setPending,
     patchPending,
@@ -405,40 +406,44 @@ export function BookRoute() {
     return () => window.removeEventListener("keydown", onKey);
   }, [phase]);
 
-  // ---------- a full page continues on the next one ----------
+  // ---------- a full page continues on the next one (lib/pageFlow.ts) ----------
+  const shownKey = isOpen ? visible.map((p) => p.id).join(",") : "";
   useEffect(() => {
-    if (!carry) return;
-    setCarry(null);
-    const i = list.findIndex((p) => p.id === carry.fromPageId);
-    const next = list[i + 1];
-    if (next) {
-      setPending({
-        pageId: next.id,
-        text: carry.text,
-        ready: false,
-        from: carry.fromPageId,
+    useBookUi.getState().setShown(shownKey ? shownKey.split(",") : []);
+    const id = setTimeout(settleShown, 40); // pages can only be measured once they're on screen
+    return () => clearTimeout(id);
+  }, [shownKey]);
+  useEffect(
+    () => () => {
+      useBookUi.setState({ shown: [], pending: null, adding: false });
+    },
+    [],
+  );
+
+  // The last page is full: add two more. The writing stays put until they're there.
+  const askedForPages = useRef(false);
+  useEffect(() => {
+    if (!adding || askedForPages.current || !list.length) return;
+    askedForPages.current = true;
+    const last = list[list.length - 1];
+    addPage
+      .mutateAsync({ count: 2, ...styleOf(last), entry_date: localToday() })
+      .catch(() => {
+        stopWaiting(last.id); // don't ask over and over; the next change tries again
+        useBookUi
+          .getState()
+          .showNotice(last.id, "Couldn’t add a page. Your writing is still here");
+      })
+      .finally(() => {
+        askedForPages.current = false;
+        setAdding(false);
       });
-      return;
-    }
-    // Last page is full: add two new pages and carry on there. Keys typed while they're
-    // being created are kept in the pending text.
-    setPending({
-      pageId: null,
-      text: carry.text,
-      ready: false,
-      from: carry.fromPageId,
-    });
-    addPage.mutate(
-      { count: 2, ...styleOf(list[list.length - 1]), entry_date: localToday() },
-      {
-        onSuccess: (added) => {
-          setCurrent(list.length);
-          patchPending({ pageId: added[0].id });
-        },
-        onError: () => setPending(null),
-      },
-    );
-  }, [carry, list, addPage, setCarry, setPending, patchPending]);
+  }, [adding, list, addPage, setAdding]);
+  useEffect(() => {
+    if (adding) return;
+    const id = setTimeout(settleShown, 40);
+    return () => clearTimeout(id);
+  }, [adding, pageKey]);
 
   // While writing is on its way to the next page the book may remount (new pages) and drop
   // focus; keep catching keystrokes so none of them are lost in between.
@@ -460,22 +465,34 @@ export function BookRoute() {
     return () => window.removeEventListener("keydown", onKey, true);
   }, [handingOff]);
 
-  // Turn the page if the next one isn't in view, then hand it the cursor.
+  // Turn to the page the cursor is going to, then hand it over.
   // (Depends on the target, not the text, so buffered keystrokes don't restart the timer.)
-  const flipping = useRef(false);
-  const pendingTarget = pending && !pending.ready ? pending.pageId : null;
+  const pendingTarget =
+    pending && !pending.ready && !adding ? pending.pageId : null;
+  const targetAt = pendingTarget ? pageIds.indexOf(pendingTarget) : -1;
+  const targetShown = visible.some((p) => p.id === pendingTarget);
   useEffect(() => {
     if (!pendingTarget) return;
-    if (visible.some((p) => p.id === pendingTarget)) {
-      flipping.current = false;
+    if (targetAt < 0) return setPending(null); // that page is gone
+    if (targetShown) {
       const id = setTimeout(() => patchPending({ ready: true }), 60);
       return () => clearTimeout(id);
     }
-    if (!flipping.current && list.some((p) => p.id === pendingTarget)) {
-      flipping.current = true;
-      flipRef.current?.next();
-    }
-  }, [pendingTarget, visible, list, patchPending]);
+    const turn = () =>
+      targetAt > spreadStart
+        ? flipRef.current?.next()
+        : flipRef.current?.prev();
+    turn();
+    const id = setInterval(turn, 2000); // a turn already under way ignores the first try
+    return () => clearInterval(id);
+  }, [
+    pendingTarget,
+    targetAt,
+    targetShown,
+    spreadStart,
+    patchPending,
+    setPending,
+  ]);
 
   /** Save, then forget the unlock token and the page text, so the code is needed again. */
   const relock = async () => {

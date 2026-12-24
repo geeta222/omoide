@@ -116,8 +116,8 @@
 **Why:** The pages were still too small to write much on.
 
 ### Pages hold a fixed amount, like paper
-**What:** A page no longer scrolls. When the writing reaches the bottom it carries on at the top of the next page, and the page turns by itself when needed. At the end of the diary, two new pages are added. A word that doesn't fit moves over whole. A long paste is split across as many pages as it needs. Typing in the middle of a full page is refused, and the page shows "This page is full".
-**How:** After each change the editor checks whether the page overflows. If it does, it undoes that change and passes the extra text (`lib/pageFit.ts`, which uses a hidden copy of the page to measure how much fits) on to the next page. Keys typed while the page is turning, or while new pages are being created, are held and added in order, so nothing is lost even when typing fast. Remote changes from Yjs and IME composition are left alone.
+**What:** A page no longer scrolls. When the writing reaches the bottom it carries on at the top of the next page, and the page turns by itself when needed. At the end of the diary, two new pages are added. A long paste is split across as many pages as it needs. Writing in the middle of a full page pushes the last lines onto the next page, in front of what's there. "This page is full" only shows when there's nowhere to go (say, a friend with just that page). Arrow keys walk from one page to the next.
+**How:** After each change the editor checks whether the page overflows. If it does, `lib/pageFit.ts` finds the first line that doesn't fit, and `lib/pageFlow.ts` moves everything from there to the start of the next page, with its styling. Writing leaves a page only in the step that puts it on the next one, so it's never lost if a page can't be added (offline, say). These moves aren't in the undo history. Pages off screen can't be measured, so they're sorted out when you turn to them. Keys typed while the page is turning are held and added in order. Remote changes from Yjs and IME composition are left alone.
 **Why:** Endless scrolling inside a small page didn't feel like a diary.
 
 ### Dustbin

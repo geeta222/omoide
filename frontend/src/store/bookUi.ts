@@ -10,11 +10,14 @@ interface BookUiState {
   /** Font being hovered in the picker: shown on the page before you commit. */
   previewFont: FontId | null
   quoteOpen: boolean
-  /** A full page asks for its overflow to continue on the next page. */
-  carry: { fromPageId: string; text: string } | null
-  /** The page that should receive carried text and the cursor, once it's on screen. */
-  /** Writing on its way to the next page. pageId is null while that page is still being created. */
-  pending: { pageId: string | null; text: string; ready: boolean; from: string } | null
+  /** The cursor on its way to another page (it may still have to be turned to), with anything typed meanwhile. */
+  pending: { pageId: string; head: number; text: string; ready: boolean } | null
+  /** The last page is full and two more are being added. */
+  adding: boolean
+  setAdding: (adding: boolean) => void
+  /** The pages on screen now. */
+  shown: string[]
+  setShown: (shown: string[]) => void
   /** A short message on one page's footer (e.g. "This page is full"). */
   notice: { pageId: string; text: string; at: number } | null
   /** You may add pages to this book (owner, or whole-book write access). */
@@ -49,7 +52,6 @@ interface BookUiState {
   setCutout: (cutout: BookUiState['cutout']) => void
   setBookAccess: (canAddPages: boolean, pageOrder: string[]) => void
   setAuthors: (pageId: string, authors: Author[]) => void
-  setCarry: (carry: BookUiState['carry']) => void
   setPending: (pending: BookUiState['pending']) => void
   /** Change the pending hand-off without losing keys typed meanwhile. */
   patchPending: (patch: Partial<NonNullable<BookUiState['pending']>>) => void
@@ -63,8 +65,11 @@ export const useBookUi = create<BookUiState>()((set) => ({
   activePageId: null,
   previewFont: null,
   quoteOpen: false,
-  carry: null,
   pending: null,
+  adding: false,
+  setAdding: (adding) => set({ adding }),
+  shown: [],
+  setShown: (shown) => set({ shown }),
   notice: null,
   canAddPages: true,
   pageOrder: [],
@@ -89,7 +94,6 @@ export const useBookUi = create<BookUiState>()((set) => ({
       const same = before.length === authors.length && before.every((a, i) => a.id === authors[i].id && a.name === authors[i].name)
       return same ? {} : { authors: { ...s.authors, [pageId]: authors } }
     }),
-  setCarry: (carry) => set({ carry }),
   setPending: (pending) => set({ pending }),
   patchPending: (patch) => set((s) => (s.pending ? { pending: { ...s.pending, ...patch } } : {})),
   showNotice: (pageId, text) => set({ notice: { pageId, text, at: Date.now() } }),

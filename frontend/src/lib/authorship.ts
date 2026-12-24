@@ -44,7 +44,9 @@ export const AuthorMark = Mark.create({
   },
 })
 
-const key = new PluginKey('authorship')
+/** Set as meta on a transaction to leave its text's authors as they are. */
+export const authorshipKey = new PluginKey('authorship')
+const key = authorshipKey
 
 /** Marks text you insert with your name. Remote changes (Yjs) already carry theirs. */
 export const Authorship = Extension.create<{ author: () => Author | null }>({
